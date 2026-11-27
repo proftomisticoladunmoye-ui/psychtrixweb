@@ -502,8 +502,15 @@ export function renderHub({ notes, total, featured, mostViewed, mostCited, categ
     title: `PsychtrixWeb Research Notes — Scholarly series in psychometrics & measurement science`,
     description: 'Open-access scholarly Research Notes on psychometrics, psychological assessment, research methodology, statistics, and measurement science. Read, cite and share freely.',
     metaHtml: metaTagsHtml([
-      { name: 'og:type', content: 'website' }, { name: 'og:title', content: 'PsychtrixWeb Research Notes' },
+      { name: 'og:type', content: 'website' },
+      { name: 'og:title', content: 'PsychtrixWeb Research Notes' },
+      { name: 'og:description', content: 'Open-access scholarly Research Notes on psychometrics, psychological assessment, research methodology, statistics, and measurement science.' },
       { name: 'og:url', content: canonicalUrl },
+      { name: 'og:image', content: baseUrl + '/icon-512.png' },
+      { name: 'og:site_name', content: SERIES.name },
+      { name: 'twitter:card', content: 'summary' },
+      { name: 'twitter:title', content: 'PsychtrixWeb Research Notes' },
+      { name: 'twitter:description', content: 'Open-access scholarly Research Notes in psychometrics & measurement science. Read, cite and share freely.' },
     ]), jsonLd, canonicalUrl, content, baseUrl,
   });
 }
