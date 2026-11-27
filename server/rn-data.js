@@ -222,8 +222,24 @@ export async function getMostCited(limit = 5) {
   return attachAuthors(rows);
 }
 
+// Attach authors to a list of notes in ONE query (WHERE note_id = ANY) instead
+// of a query per note — the index renders several lists, so the per-note version
+// was dozens of sequential round-trips to the DB (the page's main latency cost).
 async function attachAuthors(notes) {
-  for (const n of notes) n.authors = await getAuthorsForNote(n.id);
+  if (!notes.length) return notes;
+  const ids = notes.map((n) => n.id);
+  const { rows } = await query(
+    `SELECT a.*, na.note_id, na.position, na.affiliation_override, na.is_corresponding
+       FROM research_note_authors na
+       JOIN rn_authors a ON a.id = na.author_id
+      WHERE na.note_id = ANY($1)
+      ORDER BY na.position ASC, a.full_name ASC`, [ids]);
+  const byNote = new Map();
+  for (const r of rows) {
+    if (!byNote.has(r.note_id)) byNote.set(r.note_id, []);
+    byNote.get(r.note_id).push(r);
+  }
+  for (const n of notes) n.authors = byNote.get(n.id) || [];
   return notes;
 }
 
