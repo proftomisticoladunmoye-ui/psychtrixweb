@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Bar, Line, Doughnut } from 'react-chartjs-2';
 import { exportToCSV, exportToJSON, exportResultsToPDF } from '../lib/exportUtils';
+import { computeCVR, cvrCriticalValue } from '../lib/contentValidity';
 
 interface ExpertRating {
   expertId: string;
@@ -46,19 +47,6 @@ export function EnhancedContentValidity() {
   const [cviResults, setCviResults] = useState<CVIResult[]>([]);
   const [scviAverage, setScviAverage] = useState<number>(0);
   const [showResults, setShowResults] = useState(false);
-
-  // CVR critical values based on panel size (Lawshe, 1975)
-  const getCriticalValue = (n: number): number => {
-    const criticalValues: { [key: number]: number } = {
-      5: 0.99, 6: 0.99, 7: 0.99, 8: 0.75, 9: 0.78,
-      10: 0.62, 11: 0.59, 12: 0.56, 13: 0.54, 14: 0.51,
-      15: 0.49, 20: 0.42, 25: 0.37, 30: 0.33, 35: 0.31, 40: 0.29
-    };
-
-    if (n in criticalValues) return criticalValues[n];
-    if (n > 40) return 0.29;
-    return 0.99;
-  };
 
   const addItem = () => {
     const newItem: Item = {
@@ -125,8 +113,8 @@ export function EnhancedContentValidity() {
       const notNecessary = ratings.filter(r => r === 1).length;
 
       const n = experts.length;
-      const cvr = (essential - n / 2) / (n / 2);
-      const criticalValue = getCriticalValue(n);
+      const cvr = computeCVR(essential, n);
+      const criticalValue = cvrCriticalValue(n);
 
       return {
         itemId: item.id,
