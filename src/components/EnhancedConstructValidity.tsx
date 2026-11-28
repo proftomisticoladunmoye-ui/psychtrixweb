@@ -702,10 +702,15 @@ export function EnhancedConstructValidity({
                       label: (context) => {
                         if (context.datasetIndex === 0) {
                           const factor = parseInt(context.label);
+                          const p = results.communalities.length || results.eigenvalues.length;
+                          // varianceExplained only covers retained factors; derive
+                          // it for the others so hovering a non-retained point can't
+                          // read past the array and crash the chart.
+                          const ve = results.varianceExplained[factor - 1] ?? (p > 0 ? (results.eigenvalues[factor - 1] / p) * 100 : 0);
                           return [
                             `Factor ${factor}`,
                             `Eigenvalue: ${context.parsed.y.toFixed(3)}`,
-                            `Variance: ${results.varianceExplained[factor - 1].toFixed(1)}%`,
+                            `Variance: ${ve.toFixed(1)}%`,
                             `Status: ${factor <= results.numFactors ? 'Retained' : 'Not Retained'}`
                           ];
                         }
@@ -1045,25 +1050,38 @@ export function EnhancedConstructValidity({
                         </tr>
                       </thead>
                       <tbody>
-                        {results.eigenvalues.map((ev, i) => (
-                          <tr key={i} className={`border-b border-gray-100 ${i < results.numFactors ? 'bg-green-50' : ''}`}>
-                            <td className="py-3 px-4 font-medium text-gray-900">{i + 1}</td>
-                            <td className="py-3 px-4 text-right font-mono text-gray-900">{ev.toFixed(3)}</td>
-                            <td className="py-3 px-4 text-right text-gray-700">{results.varianceExplained[i].toFixed(2)}%</td>
-                            <td className="py-3 px-4 text-right text-gray-700">{results.cumulativeVariance[i].toFixed(2)}%</td>
-                            <td className="py-3 px-4 text-center">
-                              {i < results.numFactors ? (
-                                <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
-                                  Retained
-                                </span>
-                              ) : (
-                                <span className="px-2 py-1 bg-gray-100 text-gray-600 rounded text-xs">
-                                  Not Retained
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
+                        {(() => {
+                          // varianceExplained/cumulativeVariance only cover the
+                          // RETAINED factors, but this table lists every
+                          // eigenvalue — so derive % variance (eigenvalue / #items)
+                          // and the running cumulative for all rows. Indexing the
+                          // shorter arrays here used to crash the whole tab.
+                          const p = results.communalities.length || selectedItems.length || results.eigenvalues.length;
+                          let cum = 0;
+                          return results.eigenvalues.map((ev, i) => {
+                            const ve = p > 0 ? (ev / p) * 100 : 0;
+                            cum += ve;
+                            return (
+                              <tr key={i} className={`border-b border-gray-100 ${i < results.numFactors ? 'bg-green-50' : ''}`}>
+                                <td className="py-3 px-4 font-medium text-gray-900">{i + 1}</td>
+                                <td className="py-3 px-4 text-right font-mono text-gray-900">{ev.toFixed(3)}</td>
+                                <td className="py-3 px-4 text-right text-gray-700">{ve.toFixed(2)}%</td>
+                                <td className="py-3 px-4 text-right text-gray-700">{cum.toFixed(2)}%</td>
+                                <td className="py-3 px-4 text-center">
+                                  {i < results.numFactors ? (
+                                    <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
+                                      Retained
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-1 bg-gray-100 text-gray-600 rounded text-xs">
+                                      Not Retained
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          });
+                        })()}
                       </tbody>
                     </table>
                   </div>
@@ -1082,7 +1100,7 @@ export function EnhancedConstructValidity({
                   <div className="p-4 bg-teal-50 border border-teal-200 rounded-lg">
                     <p className="text-xs text-gray-600 mb-1">Total Variance</p>
                     <p className="text-2xl font-bold text-gray-900">
-                      {results.cumulativeVariance[results.numFactors - 1].toFixed(1)}%
+                      {(results.cumulativeVariance[results.numFactors - 1] ?? 0).toFixed(1)}%
                     </p>
                   </div>
                   <div className="p-4 bg-orange-50 border border-orange-200 rounded-lg">
