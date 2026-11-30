@@ -181,7 +181,7 @@ export const GUIDES: Record<string, AnalysisGuide> = {
     whenToUse: 'Use PLS-SEM when your goal is PREDICTION rather than theory testing, when the sample is small, when constructs are formative, or when the model is complex or the data non-normal. Prefer covariance-based SEM (the SEM tab) when confirming an established theory with good fit.',
     prerequisites: 'A dataset with the indicators of each construct.',
     steps: [
-      { text: 'Open “PLS-SEM” (sidebar) and choose your dataset.' },
+      { text: 'Open “PLS-SEM” (sidebar). On the Setup & Data tab, name your model and choose your dataset; the tabs across the top walk you through Model Builder → Measurement → Structural → Results.', image: '/guides/pls-sem.png' },
       { text: 'Define each construct and assign its indicators (mark each construct reflective or formative).' },
       { text: 'Draw the structural paths between constructs (your hypotheses).' },
       { text: 'Run the PLS-SEM estimation.' },
@@ -196,7 +196,7 @@ export const GUIDES: Record<string, AnalysisGuide> = {
     whenToUse: 'Use it to view a construct as a web of directly-connected variables, WITHOUT assuming a latent factor behind them — increasingly popular for symptoms, attitudes and personality.',
     prerequisites: 'A dataset with the variables/items to connect.',
     steps: [
-      { text: 'Open “Network Analysis” (sidebar) and choose your dataset.' },
+      { text: 'Open “Network Analysis” (sidebar). Upload a CSV (or pick a saved dataset) — the first row should hold the variable names; the panel lists the network psychometrics features available.', image: '/guides/network.png' },
       { text: 'Select the items/variables to include as nodes.' },
       { text: 'Estimate the network (e.g. a regularized partial-correlation network, EBICglasso).' },
       { text: 'Run the analysis to draw the network graph — edges are the partial correlations between variables.' },
