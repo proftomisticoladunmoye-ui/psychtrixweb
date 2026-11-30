@@ -4,6 +4,7 @@ import { LoginForm } from './components/LoginForm';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { Footer } from './components/Footer';
+import { AnalysisGuideButton } from './components/AnalysisGuideButton';
 
 // Route-level code splitting: each module loads on first visit instead of
 // shipping one 1.6 MB bundle before the login screen can even paint.
@@ -140,6 +141,7 @@ function App() {
 
         <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8 overflow-auto">
           <div className="max-w-screen-2xl mx-auto">
+            <AnalysisGuideButton view={currentView} />
             <Suspense fallback={<ViewLoader />}>
               {renderCurrentView()}
             </Suspense>

@@ -5,10 +5,25 @@ import {
   Upload, Zap, FlaskConical, Globe, Download, PlayCircle, AlertCircle, Lightbulb,
   RefreshCw, Filter, Share2, Link as LinkIcon
 } from 'lucide-react';
+import { StepByStepGuide } from './StepByStepGuide';
+import { GUIDES } from '../lib/analysisGuides';
 
 type Section = 'overview' | 'getting-started' | 'data-import' | 'ctt' | 'irt' | 'validity' |
   'path-analysis' | 'adaptive' | 'sandbox' | 'cultural' | 'cfa' | 'sem' | 'plssem' |
   'interpretation' | 'troubleshooting' | 'community-forum' | 'references';
+
+// Which step-by-step guide(s) to show at the top of each Help section.
+const SECTION_GUIDES: Partial<Record<Section, string[]>> = {
+  'data-import': ['data-import'],
+  'ctt': ['ctt'],
+  'irt': ['irt', 'adaptive'],
+  'validity': ['content-validity', 'construct', 'cfa', 'sem', 'invariance', 'multigroup', 'dif'],
+  'path-analysis': ['path'],
+  'adaptive': ['adaptive'],
+  'cfa': ['cfa'],
+  'sem': ['sem'],
+  'plssem': ['pls-sem'],
+};
 
 export function Help() {
   const [activeSection, setActiveSection] = useState<Section>('overview');
@@ -61,6 +76,27 @@ export function Help() {
       </div>
 
       <div className="flex-1 space-y-6">
+        {SECTION_GUIDES[activeSection] && (
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <div className="flex items-center gap-2 mb-1">
+              <Book className="w-5 h-5 text-blue-600" />
+              <h2 className="text-xl font-bold text-gray-900">Step-by-step guide</h2>
+            </div>
+            <p className="text-sm text-gray-500 mb-5">Follow the numbered steps to run this analysis in PsychtrixWeb.</p>
+            <div className="space-y-8">
+              {SECTION_GUIDES[activeSection]!.map((gid) => (
+                GUIDES[gid] ? (
+                  <div key={gid}>
+                    {SECTION_GUIDES[activeSection]!.length > 1 && (
+                      <h3 className="text-base font-bold text-gray-900 mb-3 pb-1.5 border-b border-gray-100">{GUIDES[gid].title}</h3>
+                    )}
+                    <StepByStepGuide guide={GUIDES[gid]} />
+                  </div>
+                ) : null
+              ))}
+            </div>
+          </div>
+        )}
         {activeSection === 'overview' && (
           <div className="space-y-6">
             <div>
