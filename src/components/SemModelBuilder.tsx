@@ -49,6 +49,7 @@ export function SemModelBuilder({ variables, hasMeasureMeta, getStats, onEstimat
   const [graph, setGraph] = useState<SemGraph>(() => emptyGraph('full'));
   const [mode, setMode] = useState<Mode>('select');
   const [selected, setSelected] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [pendingSource, setPendingSource] = useState<string | null>(null);
   const [view, setView] = useState({ x: 40, y: 20, scale: 1 });
   const [history, setHistory] = useState<SemGraph[]>([]);
@@ -119,7 +120,8 @@ export function SemModelBuilder({ variables, hasMeasureMeta, getStats, onEstimat
     const spot = freeSpot();
     const id = makeId('lat');
     commit({ ...graph, nodes: [...graph.nodes, { id, kind: 'latent', name, x: spot.x, y: spot.y }] });
-    setSelected(id); // auto-select so the next explorer clicks become its indicators
+    setSelected(id);        // auto-select so the next explorer clicks become its indicators
+    setRenamingId(id);      // open the inline name box immediately so the user names it first
   };
 
   // Explorer "Add": create the observed node if needed, and — if a latent is
@@ -195,9 +197,38 @@ export function SemModelBuilder({ variables, hasMeasureMeta, getStats, onEstimat
     setPendingSource(null);
   };
 
-  const renameLatent = (id: string, label: string) => {
-    setGraph((g) => ({ ...g, nodes: g.nodes.map((n) => n.id === id ? { ...n, label } : n) }));
+  // ── Factor renaming ─────────────────────────────────────────────────────────
+  // A factor's `name` is the identifier used in the lavaan syntax, the estimated
+  // model and EVERY results table; `label` is only what we show/type. We let the
+  // user type freely into `label` (live), then on commit derive a clean, unique,
+  // syntax-safe `name` from it — so renaming a factor renames it everywhere, not
+  // just on the canvas. Reachable two ways: double-click the factor, or edit the
+  // "Factor name" field in the inspector.
+  const sanitizeFactorName = (raw: string, id: string, nodes: SemNode[]) => {
+    let base = (raw || '').trim().replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+    if (/^[0-9]/.test(base)) base = 'F' + base;        // must start with a letter
+    if (!base) base = 'Factor';
+    const taken = new Set(nodes.filter((n) => n.kind === 'latent' && n.id !== id).map((n) => n.name));
+    let name = base, k = 2;
+    while (taken.has(name)) name = `${base}_${k++}`;   // keep names unique
+    return name;
   };
+
+  const setLabel = (id: string, label: string) =>
+    setGraph((g) => ({ ...g, nodes: g.nodes.map((n) => n.id === id ? { ...n, label } : n) }));
+
+  const commitFactorName = (id: string) => {
+    const node = graph.nodes.find((n) => n.id === id);
+    if (!node) return;
+    const raw = node.label ?? node.name;
+    const name = sanitizeFactorName(raw, id, graph.nodes);
+    const label = raw.trim() && raw.trim() !== name ? raw.trim() : undefined; // keep label only if it differs
+    if (name === node.name && label === node.label) return;
+    commit({ ...graph, nodes: graph.nodes.map((n) => n.id === id ? { ...n, name, label } : n) });
+  };
+
+  const beginRename = (id: string) => { setSelected(id); setMode('select'); setRenamingId(id); };
+  const endRename = (id: string) => { commitFactorName(id); setRenamingId(null); };
 
   // ── Pointer handlers ───────────────────────────────────────────────────────────
   const onNodePointerDown = (e: React.MouseEvent, node: SemNode) => {
@@ -398,7 +429,7 @@ export function SemModelBuilder({ variables, hasMeasureMeta, getStats, onEstimat
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center text-gray-400 pointer-events-none px-6">
                 <GitBranch className="w-12 h-12 mb-2 text-gray-300" />
                 <p className="text-sm font-medium text-gray-500">Build your model visually</p>
-                <p className="text-xs mt-1">1. Click <b>“+ Latent”</b> to add a factor (it becomes selected).<br />2. Click variables in the explorer — they attach as its indicators.<br />3. Use <b>Path</b> mode to draw structural paths between latents.</p>
+                <p className="text-xs mt-1">1. Click <b>“+ Latent”</b> to add a factor (it becomes selected).<br />2. <b>Double-click the factor to rename it</b> (e.g. “Wellbeing”).<br />3. Click variables in the explorer — they attach as its indicators.<br />4. Use <b>Path</b> mode to draw structural paths between latents.</p>
               </div>
             )}
             <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
@@ -453,21 +484,39 @@ export function SemModelBuilder({ variables, hasMeasureMeta, getStats, onEstimat
                 const s = nodeSize(n);
                 const isSel = selected === n.id;
                 const isPending = pendingSource === n.id;
+                const isRenaming = renamingId === n.id;
                 return (
                   <div
                     key={n.id}
-                    onMouseDown={(e) => onNodePointerDown(e, n)}
+                    onMouseDown={(e) => { if (isRenaming) { e.stopPropagation(); return; } onNodePointerDown(e, n); }}
+                    onDoubleClick={(e) => { if (n.kind === 'latent' && mode !== 'delete') { e.stopPropagation(); drag.current = null; beginRename(n.id); } }}
+                    title={n.kind === 'latent' && !isRenaming ? 'Double-click to rename this factor' : undefined}
                     className="absolute flex items-center justify-center text-center select-none"
                     style={{ left: n.x, top: n.y, width: s.w, height: s.h, cursor: mode === 'delete' ? 'pointer' : mode === 'select' ? 'move' : 'pointer' }}
                   >
                     <div
                       className={`w-full h-full flex items-center justify-center px-2 text-xs font-medium border-2 transition ${
                         n.kind === 'latent'
-                          ? `rounded-full ${isSel ? 'border-blue-600 bg-blue-50' : isPending ? 'border-amber-500 bg-amber-50' : 'border-blue-400 bg-white'} text-blue-900`
+                          ? `rounded-full ${isRenaming || isSel ? 'border-blue-600 bg-blue-50' : isPending ? 'border-amber-500 bg-amber-50' : 'border-blue-400 bg-white'} text-blue-900`
                           : `rounded-lg ${isSel ? 'border-emerald-600 bg-emerald-50' : isPending ? 'border-amber-500 bg-amber-50' : 'border-gray-300 bg-white'} text-gray-800`
                       }`}
                     >
-                      <span className="truncate">{n.label || n.name}</span>
+                      {isRenaming ? (
+                        <input
+                          autoFocus
+                          value={n.label ?? n.name}
+                          onChange={(e) => setLabel(n.id, e.target.value)}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onBlur={() => endRename(n.id)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); (e.target as HTMLInputElement).blur(); }
+                          }}
+                          onFocus={(e) => e.currentTarget.select()}
+                          className="w-full text-center text-xs font-medium bg-white border border-blue-400 rounded px-1 py-0.5 outline-none"
+                        />
+                      ) : (
+                        <span className="truncate">{n.label || n.name}</span>
+                      )}
                     </div>
                   </div>
                 );
@@ -483,7 +532,7 @@ export function SemModelBuilder({ variables, hasMeasureMeta, getStats, onEstimat
             <span>
               {graph.nodes.filter((n) => n.kind === 'latent').length} latent · {graph.nodes.filter((n) => n.kind === 'observed').length} observed · {graph.edges.filter((e) => e.kind === 'loading').length} loadings · {graph.edges.filter((e) => e.kind === 'regression').length} paths · {graph.edges.filter((e) => e.kind === 'covariance').length} covariances
             </span>
-            <span className="text-gray-400">Drag background to pan · drag node to move</span>
+            <span className="text-gray-400">Drag background to pan · drag node to move · double-click a factor to rename</span>
           </div>
 
           {/* Syntax panel — live, faithful mirror of the model that will be estimated */}
@@ -515,12 +564,16 @@ export function SemModelBuilder({ variables, hasMeasureMeta, getStats, onEstimat
               {selNode.kind === 'latent' ? (
                 higherOrderIds.has(selNode.id) ? (
                 <>
-                  <label className="block text-gray-500">Display label
+                  <label className="block text-gray-600 font-semibold">Factor name
                     <input
-                      value={selNode.label || ''} placeholder={selNode.name}
-                      onChange={(e) => renameLatent(selNode.id, e.target.value)}
-                      className="mt-0.5 w-full border border-gray-300 rounded px-2 py-1 text-xs"
+                      value={selNode.label ?? selNode.name}
+                      onChange={(e) => setLabel(selNode.id, e.target.value)}
+                      onBlur={() => commitFactorName(selNode.id)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
+                      onFocus={(e) => e.currentTarget.select()}
+                      className="mt-0.5 w-full border border-gray-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-blue-400 focus:border-blue-400"
                     />
+                    <span className="block text-[10px] text-gray-400 mt-0.5 font-normal">Shown on the diagram and used in the syntax &amp; results — spaces become “_”.</span>
                   </label>
                   <div>
                     <p className="text-gray-500 mb-1">Loads on first-order factors ({graph.edges.filter((e) => e.kind === 'regression' && e.from === selNode.id).length})</p>
@@ -536,12 +589,16 @@ export function SemModelBuilder({ variables, hasMeasureMeta, getStats, onEstimat
                 </>
                 ) : (
                 <>
-                  <label className="block text-gray-500">Display label
+                  <label className="block text-gray-600 font-semibold">Factor name
                     <input
-                      value={selNode.label || ''} placeholder={selNode.name}
-                      onChange={(e) => renameLatent(selNode.id, e.target.value)}
-                      className="mt-0.5 w-full border border-gray-300 rounded px-2 py-1 text-xs"
+                      value={selNode.label ?? selNode.name}
+                      onChange={(e) => setLabel(selNode.id, e.target.value)}
+                      onBlur={() => commitFactorName(selNode.id)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
+                      onFocus={(e) => e.currentTarget.select()}
+                      className="mt-0.5 w-full border border-gray-300 rounded px-2 py-1 text-xs focus:ring-2 focus:ring-blue-400 focus:border-blue-400"
                     />
+                    <span className="block text-[10px] text-gray-400 mt-0.5 font-normal">Shown on the diagram and used in the syntax &amp; results — spaces become “_”.</span>
                   </label>
                   <div>
                     <p className="text-gray-500 mb-1">Indicators ({translated.measurementModel[selNode.name]?.length || 0})</p>
