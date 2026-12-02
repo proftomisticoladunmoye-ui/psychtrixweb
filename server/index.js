@@ -10,6 +10,7 @@ import {
 } from './auth.js';
 import { selectRows, insertRows, updateRows, deleteRows } from './tables.js';
 import { mountResearchNotes } from './rn-router.js';
+import { mountAdmin } from './admin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -200,6 +201,9 @@ app.post('/api/rpc/increment_forum_post_views', wrap(async (req, res) => {
 // Mounted before the SPA fallback so /research-notes/* is crawlable HTML, not
 // the JS shell. Everything else still falls through to the React app.
 mountResearchNotes(app);
+
+// ---- admin console (analytics, users, announcements) -----------------------
+mountAdmin(app);
 
 // ---- static frontend -------------------------------------------------------
 const dist = path.join(__dirname, '..', 'dist');

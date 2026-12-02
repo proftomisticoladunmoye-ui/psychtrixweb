@@ -16,7 +16,8 @@ import {
   ChevronLeft,
   MessageCircle,
   Share2,
-  Newspaper
+  Newspaper,
+  ShieldCheck
 } from 'lucide-react';
 import { ViewType } from '../App';
 
@@ -26,6 +27,7 @@ interface SidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   isEditor?: boolean;
+  isAdmin?: boolean;
 }
 
 interface NavItem {
@@ -50,10 +52,12 @@ const navItems: NavItem[] = [
   { id: 'reports', icon: FileText, label: 'Reports' },
 ];
 
-export function Sidebar({ currentView, onViewChange, collapsed, onToggleCollapse, isEditor }: SidebarProps) {
-  const items = isEditor
-    ? [...navItems, { id: 'admin' as ViewType, icon: Newspaper, label: 'Research Notes' }]
-    : navItems;
+export function Sidebar({ currentView, onViewChange, collapsed, onToggleCollapse, isEditor, isAdmin }: SidebarProps) {
+  const items = [
+    ...navItems,
+    ...(isAdmin ? [{ id: 'admin-console' as ViewType, icon: ShieldCheck, label: 'Admin Console' }] : []),
+    ...(isEditor ? [{ id: 'admin' as ViewType, icon: Newspaper, label: 'Research Notes' }] : []),
+  ];
   const handleNavClick = (view: ViewType) => {
     onViewChange(view);
     // Auto-close sidebar on mobile after navigation

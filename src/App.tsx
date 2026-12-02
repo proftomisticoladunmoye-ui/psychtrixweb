@@ -26,6 +26,7 @@ const PLSSEM = lazy(() => import('./components/PLSSEM').then(m => ({ default: m.
 const NetworkAnalysis = lazy(() => import('./components/NetworkAnalysis').then(m => ({ default: m.NetworkAnalysis })));
 const About = lazy(() => import('./components/About').then(m => ({ default: m.About })));
 const ResearchNotesAdmin = lazy(() => import('./components/ResearchNotesAdmin').then(m => ({ default: m.ResearchNotesAdmin })));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 
 const ViewLoader = () => (
   <div className="flex items-center justify-center py-24">
@@ -33,7 +34,7 @@ const ViewLoader = () => (
   </div>
 );
 
-export type ViewType = 'dashboard' | 'data-import' | 'ctt-analysis' | 'validity-analysis' | 'irt-analysis' | 'path-analysis' | 'pls-sem' | 'adaptive-testing' | 'network-analysis' | 'sandbox' | 'cultural-adaptation' | 'forum' | 'reports' | 'settings' | 'help' | 'about' | 'admin';
+export type ViewType = 'dashboard' | 'data-import' | 'ctt-analysis' | 'validity-analysis' | 'irt-analysis' | 'path-analysis' | 'pls-sem' | 'adaptive-testing' | 'network-analysis' | 'sandbox' | 'cultural-adaptation' | 'forum' | 'reports' | 'settings' | 'help' | 'about' | 'admin' | 'admin-console';
 
 function App() {
   const { user, loading } = useAuth();
@@ -112,6 +113,8 @@ function App() {
         return <About />;
       case 'admin':
         return <ResearchNotesAdmin />;
+      case 'admin-console':
+        return <AdminDashboard currentUserId={user?.id} />;
       default:
         return <Dashboard onNavigate={setCurrentView} />;
     }
@@ -125,6 +128,7 @@ function App() {
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
         isEditor={!!(user?.is_editor || user?.is_admin)}
+        isAdmin={!!user?.is_admin}
       />
 
       <div className={`min-h-screen flex flex-col transition-all duration-300 ${

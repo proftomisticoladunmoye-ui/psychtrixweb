@@ -36,6 +36,12 @@ async function send(opts) {
   catch (e) { console.error('[rn-mail] send failed:', e?.message); return { error: e?.message }; }
 }
 
+// Generic sender reused by other server modules (e.g. admin announcements) so
+// the SMTP transport + env configuration live in one place. Returns the
+// nodemailer result, { skipped } when SMTP isn't configured, or { error }.
+export async function sendMail(opts) { return send(opts); }
+export const mailFrom = CFG.from;
+
 // Notify the moderator that a new comment is awaiting review.
 export function notifyNewComment({ note, comment, baseUrl }) {
   if (!mailEnabled() || !CFG.moderationTo) return;

@@ -304,3 +304,10 @@ export async function flushOutbox(): Promise<{ synced: number; dropped: number; 
 }
 
 export { countOps as pendingWriteCount } from './outbox';
+
+// Thin authenticated fetch for first-party API routes that aren't part of the
+// Supabase-style surface (e.g. the admin console). Returns { status, body } and
+// reuses the shared 401 → sign-out handling.
+export async function apiRequest(path: string, options: RequestInit = {}): Promise<{ status: number; body: any }> {
+  return api(path, options);
+}
