@@ -4,8 +4,22 @@
 
 export interface GuideStep {
   text: string;      // the action for this numbered step
+  why?: string;      // the "what & why" — the reason / concept behind this step
   tip?: string;      // optional note / best-practice
-  image?: string;    // optional screenshot served from /public/guides
+  image?: string;    // optional plain screenshot served from /public/guides (legacy)
+}
+
+// A numbered badge pinned onto a screenshot. `n` matches the step number it
+// points to; x/y are percentages of the image (0–100) for its centre.
+export interface GuidePin { n: number; x: number; y: number }
+
+// An annotated screenshot: the real screen with numbered badges pinned on the
+// exact buttons/fields, so the picture matches the numbered steps.
+export interface GuideScreen {
+  image: string;        // screenshot served from /public/guides
+  caption?: string;     // short caption under the image
+  afterStep?: number;   // render inline right after this step number (1-based); omitted = at the end
+  pins?: GuidePin[];    // numbered badges, matching step numbers
 }
 
 export interface AnalysisGuide {
@@ -14,6 +28,7 @@ export interface AnalysisGuide {
   whenToUse: string;          // "Use this when…"
   prerequisites?: string;     // data / setup needed first
   steps: GuideStep[];         // numbered 1..n in order
+  screens?: GuideScreen[];    // annotated screenshots (numbered badges match the steps)
   reference?: string;         // key citation / method note
 }
 
@@ -21,14 +36,18 @@ export const GUIDES: Record<string, AnalysisGuide> = {
   'data-import': {
     id: 'data-import',
     title: 'Importing your data',
-    whenToUse: 'Always first — every analysis needs a dataset. Use it to bring a questionnaire or test dataset into PsychtrixWeb.',
+    whenToUse: 'Always first — every analysis reads from a dataset. Bring a questionnaire or test dataset into PsychtrixWeb, with respondents in rows and items in columns.',
     prerequisites: 'A data file where each row is a respondent and each column is an item/variable, coded as numbers.',
     steps: [
-      { text: 'Open “Data Import” (sidebar) and click “Import New Data”.' },
-      { text: 'Click “Select CSV File” to upload a CSV/Excel file — or “Enter Data Manually” to type or paste your data.', image: '/guides/data-import.png' },
-      { text: 'If pasting, keep “First row is variable names” ticked so your column headers are read correctly.' },
-      { text: 'Give the dataset a clear name and click “Save Dataset”.', tip: 'Use numbers for responses (e.g. 1–5), clear column names, and consistent missing-value codes.' },
-      { text: 'Your dataset now appears under “Your Datasets”, ready for every analysis tool.' },
+      { text: 'Open “Data Import” from the sidebar.', why: 'This is the home for your data — every analysis tool picks up whatever you load here.' },
+      { text: 'Upload a file with “Select CSV File”, or click “Enter Data Manually” to type or paste.', why: 'CSV/Excel is quickest for data you already have; manual entry suits a small dataset you’re keying in by hand.' },
+      { text: 'If you paste data, keep “First row is variable names” ticked.', why: 'Otherwise your header row (the item names) is read as if it were a respondent, shifting every value.' },
+      { text: 'Give the dataset a clear name and click “Save Dataset”.', why: 'The name is how you’ll recognise this data in every analysis, so make it specific.', tip: 'Use numbers for responses (e.g. 1–5), clear column names, and one consistent missing-value code.' },
+      { text: 'Your saved dataset appears under “Your Datasets”, ready for every tool.', why: 'CTT, validity, IRT, SEM and the rest all read from this same list.' },
+    ],
+    screens: [
+      { image: '/guides/data-import.png', caption: 'The badges mark where steps 1, 2 and 5 happen on the Data Import screen.',
+        pins: [{ n: 1, x: 2.5, y: 22 }, { n: 2, x: 52, y: 50 }, { n: 5, x: 12, y: 63 }] },
     ],
   },
   'ctt': {
@@ -77,11 +96,15 @@ export const GUIDES: Record<string, AnalysisGuide> = {
     whenToUse: 'Use it to TEST a hypothesized factor structure — you specify which items load on which factors, and fit indices judge whether the model holds.',
     prerequisites: 'A dataset and a theory about which items measure which factor.',
     steps: [
-      { text: 'Open “Validity Analysis” → “CFA” tab; choose your dataset and keep “First-Order CFA”.' },
-      { text: 'Click “Add Factor” for each construct and give it a name.' },
-      { text: 'Assign the right items to each factor using its “Add item” menu.' },
-      { text: 'Click “Run Confirmatory Factor Analysis” — the model is drawn as a path diagram.', image: '/guides/cfa.png' },
-      { text: 'Judge fit across ALL indices: CFI/TLI ≥ .95 good, RMSEA ≤ .08, SRMR ≤ .08; then check the loadings are significant.', tip: 'Report every index honestly — don’t hide a weak one.' },
+      { text: 'Open “Validity Analysis” → “CFA” tab, choose your dataset and keep “First-Order CFA”.', why: 'CFA tests a structure you already believe in, so you tell it the factors rather than letting the data find them.' },
+      { text: 'Click “Add Factor” for each construct and give it a name.', why: 'Each latent factor is one thing your scale measures (e.g. Wellbeing, Anxiety).' },
+      { text: 'Assign the right items to each factor using its “Add item” menu.', why: 'This is your hypothesis: which questions are meant to measure which factor.' },
+      { text: 'Click “Run Confirmatory Factor Analysis” — the model is drawn as a path diagram.', why: 'The diagram shows each factor, its items and the estimated loadings, so you can see the fitted model.' },
+      { text: 'Judge fit across ALL indices, then check the loadings are significant.', why: 'Good fit (CFI/TLI ≥ .95, RMSEA ≤ .08, SRMR ≤ .08) means your hypothesised structure reproduces the data well.', tip: 'Report every index honestly — don’t hide a weak one.' },
+    ],
+    screens: [
+      { image: '/guides/cfa.png', caption: 'After running: the fitted model (4) and the Model Fit Summary you judge it by (5).',
+        pins: [{ n: 4, x: 47, y: 42 }, { n: 5, x: 71, y: 27 }] },
     ],
   },
   'sem': {
