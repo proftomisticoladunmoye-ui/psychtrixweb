@@ -63,6 +63,8 @@ export const GUIDES: Record<string, AnalysisGuide> = {
       { text: 'Read the Reliability Coefficients: Cronbach’s α, McDonald’s ω, and split-half — report both α and ω.', why: 'ω rests on fewer assumptions than α, so reporting both gives a fuller, more honest picture of reliability.' },
     ],
     screens: [
+      { image: '/guides/ctt-setup.png', afterStep: 1, caption: 'The CTT setup: choose your dataset (1), set the reliability context (2), tick one scale’s items (3), then run (4).',
+        pins: [{ n: 1, x: 50, y: 30 }, { n: 2, x: 50, y: 46 }, { n: 3, x: 13, y: 71 }, { n: 4, x: 50, y: 90 }] },
       { image: '/guides/ctt.png', afterStep: 5, caption: 'After running: the reliability coefficients you report (5).',
         pins: [{ n: 5, x: 14, y: 33 }] },
     ],
@@ -98,6 +100,8 @@ export const GUIDES: Record<string, AnalysisGuide> = {
       { text: 'Decide how many factors from the eigenvalues/scree plot, then read the loadings matrix to see which items load on which factor.', why: 'The number of factors is your call from the evidence; the loadings then tell you which items define each factor.', tip: 'EFA explores; confirm the structure on fresh data with CFA.' },
     ],
     screens: [
+      { image: '/guides/efa-setup.png', afterStep: 1, caption: 'The EFA setup: choose your dataset (1), keep the recommended extraction and rotation (2), and tick all the items to factor (3), then run.',
+        pins: [{ n: 1, x: 50, y: 25 }, { n: 2, x: 27, y: 84 }, { n: 3, x: 13, y: 49 }] },
       { image: '/guides/efa.png', afterStep: 4, caption: 'Factorability first — KMO and Bartlett (4) — then the factors extracted below (5).',
         pins: [{ n: 4, x: 18, y: 53 }, { n: 5, x: 14, y: 86 }] },
     ],
@@ -115,7 +119,9 @@ export const GUIDES: Record<string, AnalysisGuide> = {
       { text: 'Judge fit across ALL indices, then check the loadings are significant.', why: 'Good fit (CFI/TLI ≥ .95, RMSEA ≤ .08, SRMR ≤ .08) means your hypothesised structure reproduces the data well.', tip: 'Report every index honestly — don’t hide a weak one.' },
     ],
     screens: [
-      { image: '/guides/cfa.png', caption: 'After running: the fitted model (4) and the Model Fit Summary you judge it by (5).',
+      { image: '/guides/cfa-setup.png', afterStep: 1, caption: 'The CFA setup: choose your dataset and keep First-Order CFA (1), add a factor for each construct (2), and assign its items (3).',
+        pins: [{ n: 1, x: 50, y: 16 }, { n: 2, x: 94, y: 47 }, { n: 3, x: 18, y: 70 }] },
+      { image: '/guides/cfa.png', afterStep: 5, caption: 'After running: the fitted model (4) and the Model Fit Summary you judge it by (5).',
         pins: [{ n: 4, x: 47, y: 42 }, { n: 5, x: 71, y: 27 }] },
     ],
   },
