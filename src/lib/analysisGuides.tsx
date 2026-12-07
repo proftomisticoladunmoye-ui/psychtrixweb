@@ -46,6 +46,8 @@ export const GUIDES: Record<string, AnalysisGuide> = {
       { text: 'Your saved dataset appears under “Your Datasets”, ready for every tool.', why: 'CTT, validity, IRT, SEM and the rest all read from this same list.' },
     ],
     screens: [
+      { image: '/guides/data-import-manual.png', afterStep: 4, caption: 'Entering data by hand: when pasting, keep “First row is variable names” ticked (3); then name it and click Save Dataset (4).',
+        pins: [{ n: 3, x: 24, y: 90 }, { n: 4, x: 80, y: 8 }] },
       { image: '/guides/data-import.png', caption: 'The badges mark where steps 1, 2 and 5 happen on the Data Import screen.',
         pins: [{ n: 1, x: 2.5, y: 22 }, { n: 2, x: 52, y: 50 }, { n: 5, x: 12, y: 63 }] },
     ],
@@ -82,8 +84,10 @@ export const GUIDES: Record<string, AnalysisGuide> = {
       { text: 'Read each item’s CVR against the critical value for your panel size — items that clear it have content validity.', why: 'The critical value adjusts for how many experts you have, so clearing it means the agreement is more than chance.', tip: 'Below the cut-off? Reword or drop the item, and report which items changed.' },
     ],
     screens: [
-      { image: '/guides/content-validity.png', afterStep: 2, caption: 'Pick a method (2), then add each item (3).',
-        pins: [{ n: 2, x: 29, y: 42 }, { n: 3, x: 89, y: 78 }] },
+      { image: '/guides/content-validity.png', afterStep: 2, caption: 'Open the Content Validity tab (1), pick a method (2), then add each item (3).',
+        pins: [{ n: 1, x: 13, y: 23 }, { n: 2, x: 29, y: 42 }, { n: 3, x: 89, y: 78 }] },
+      { image: '/guides/content-validity-result.png', afterStep: 5, caption: 'Each expert’s ratings become per-item counts (4); read each item’s CVR and Status against the critical value (5).',
+        pins: [{ n: 4, x: 33, y: 31 }, { n: 5, x: 76, y: 61 }] },
     ],
     reference: 'Lawshe (1975); Lynn (1986).',
   },
@@ -140,6 +144,10 @@ export const GUIDES: Record<string, AnalysisGuide> = {
     screens: [
       { image: '/guides/sem.png', afterStep: 2, caption: 'Choose your dataset (1), then switch on the Visual Builder and define each factor (2).',
         pins: [{ n: 1, x: 50, y: 47 }, { n: 2, x: 84, y: 32 }] },
+      { image: '/guides/sem-paths.png', afterStep: 4, caption: 'Add the structural path between your factors (3), then Run Structural Equation Model (4).',
+        pins: [{ n: 3, x: 48, y: 20 }, { n: 4, x: 50, y: 90 }] },
+      { image: '/guides/sem-result.png', afterStep: 5, caption: 'Read the overall model fit first (5) — χ²/df, CFI, TLI, RMSEA, SRMR — before trusting any path coefficient.',
+        pins: [{ n: 5, x: 12, y: 42 }] },
     ],
   },
   'invariance': {
@@ -176,6 +184,8 @@ export const GUIDES: Record<string, AnalysisGuide> = {
     screens: [
       { image: '/guides/multigroup.png', afterStep: 3, caption: 'Pick a grouped dataset (1), define the factors (2), and add the paths to compare (3).',
         pins: [{ n: 1, x: 50, y: 47 }, { n: 2, x: 89, y: 58 }, { n: 3, x: 91, y: 89 }] },
+      { image: '/guides/multigroup-result.png', afterStep: 5, caption: 'After running (4), read each path’s Critical Ratio (5): |CR| > 1.96 means the path differs significantly between groups.',
+        pins: [{ n: 4, x: 10, y: 12 }, { n: 5, x: 73, y: 52 }] },
     ],
   },
   'dif': {
@@ -211,8 +221,8 @@ export const GUIDES: Record<string, AnalysisGuide> = {
       { text: 'Read the item parameters — discrimination (a), thresholds (b), and information — and the category response curves.', why: 'Discrimination shows how sharply an item separates people; thresholds show where on the trait it’s informative — the basis for adaptive testing.' },
     ],
     screens: [
-      { image: '/guides/irt.png', afterStep: 4, caption: 'Pick one scale’s items (3) and run the calibration (4).',
-        pins: [{ n: 3, x: 50, y: 22 }, { n: 4, x: 50, y: 38 }] },
+      { image: '/guides/irt-setup.png', afterStep: 1, caption: 'The IRT setup: choose your dataset (1), pick a model that fits your data (2), tick one scale’s items (3), then run the calibration (4).',
+        pins: [{ n: 1, x: 15, y: 33 }, { n: 2, x: 63, y: 33 }, { n: 3, x: 10, y: 55 }, { n: 4, x: 50, y: 92 }] },
       { image: '/guides/irt-curves.png', afterStep: 5, caption: 'Step 5: the item parameters and the category response curves.',
         pins: [{ n: 5, x: 50, y: 70 }] },
     ],
@@ -229,6 +239,8 @@ export const GUIDES: Record<string, AnalysisGuide> = {
       { text: 'Review the resulting test length and measurement precision versus a fixed-length test.', why: 'The payoff of CAT is the same precision in far fewer items — this is where you see it.' },
     ],
     screens: [
+      { image: '/guides/adaptive-setup.png', afterStep: 1, caption: 'The CAT home: open Item Bank to choose your calibrated bank (1), then Advanced Settings to set the selection and stopping rules (2).',
+        pins: [{ n: 1, x: 16, y: 52 }, { n: 2, x: 85, y: 52 }] },
       { image: '/guides/adaptive.png', afterStep: 3, caption: 'The live CAT session (3): after each answer θ updates and the standard error — the measurement precision (4) — shrinks, with items used vs remaining as the test length.',
         pins: [{ n: 3, x: 5, y: 13 }, { n: 4, x: 73, y: 42 }] },
       { image: '/guides/adaptive-trajectory.png', afterStep: 4, caption: 'The ability estimate (θ) converging as each item is chosen at the test-taker’s current level — reaching target precision in far fewer items than a fixed-length test.' },
@@ -249,6 +261,8 @@ export const GUIDES: Record<string, AnalysisGuide> = {
     screens: [
       { image: '/guides/path-config.png', afterStep: 1, caption: 'Open Path Analysis and pick your dataset (1).',
         pins: [{ n: 1, x: 52, y: 53 }] },
+      { image: '/guides/path-setup.png', afterStep: 4, caption: 'In the Classic builder, pick a Hayes template — here Mediation Model 4 (2) — set the paths/mediator (3), then Run Path Analysis (4).',
+        pins: [{ n: 2, x: 20, y: 28 }, { n: 3, x: 17, y: 76 }, { n: 4, x: 50, y: 88 }] },
       { image: '/guides/path.png', afterStep: 5, caption: 'Path coefficients (5): both indirect paths are significant (***) and the direct one isn’t (ns) — full mediation.',
         pins: [{ n: 5, x: 88, y: 68 }] },
     ],
@@ -269,6 +283,12 @@ export const GUIDES: Record<string, AnalysisGuide> = {
     screens: [
       { image: '/guides/pls-sem.png', afterStep: 1, caption: 'On Setup & Data, name your model and pick your dataset; the tabs (1) lead through to Results.',
         pins: [{ n: 1, x: 22, y: 33 }] },
+      { image: '/guides/pls-sem-builder.png', afterStep: 2, caption: 'In Model Builder, define each construct and assign its indicators, reflective or formative (2); Run Analysis is top-right (4).',
+        pins: [{ n: 2, x: 57, y: 52 }, { n: 4, x: 90, y: 6 }] },
+      { image: '/guides/pls-sem-paths.png', afterStep: 3, caption: 'Draw the structural paths between constructs — here Wellbeing → Anxiety (3).',
+        pins: [{ n: 3, x: 50, y: 24 }] },
+      { image: '/guides/pls-sem-measurement.png', afterStep: 5, caption: 'The Measurement tab (5): outer loadings, Cronbach’s α, Composite Reliability and AVE per construct.',
+        pins: [{ n: 5, x: 38, y: 86 }] },
       { image: '/guides/pls-sem-result.png', afterStep: 6, caption: 'The Results tab (6): measurement quality, R² explanatory power, predictive relevance, and one-click export.',
         pins: [{ n: 6, x: 51, y: 60 }] },
     ],
@@ -289,8 +309,12 @@ export const GUIDES: Record<string, AnalysisGuide> = {
     screens: [
       { image: '/guides/network.png', afterStep: 1, caption: 'Upload your CSV or pick a saved dataset (1).',
         pins: [{ n: 1, x: 50, y: 53 }] },
+      { image: '/guides/network-setup.png', afterStep: 3, caption: 'Configure estimation: the chosen variables become the nodes (2), set the method, then Estimate Network (3).',
+        pins: [{ n: 2, x: 8, y: 15 }, { n: 3, x: 50, y: 95 }] },
       { image: '/guides/network-result.png', afterStep: 4, caption: 'The estimated network (4): nodes coloured by community, edges are partial correlations, with the count/sparsity cards above.',
         pins: [{ n: 4, x: 40, y: 65 }] },
+      { image: '/guides/network-centrality.png', afterStep: 5, caption: 'Centrality metrics (5): strength, closeness and betweenness per node — the most influential nodes to target.',
+        pins: [{ n: 5, x: 24, y: 24 }] },
     ],
     reference: 'Epskamp et al., qgraph / bootnet.',
   },
