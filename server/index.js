@@ -11,6 +11,7 @@ import {
 import { selectRows, insertRows, updateRows, deleteRows } from './tables.js';
 import { mountResearchNotes } from './rn-router.js';
 import { mountAdmin } from './admin.js';
+import { mountNewsletter, startNewsletterScheduler } from './newsletter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -205,6 +206,9 @@ mountResearchNotes(app);
 // ---- admin console (analytics, users, announcements) -----------------------
 mountAdmin(app);
 
+// ---- weekly tips & updates newsletter (first-party, unsubscribe-honoured) ---
+mountNewsletter(app);
+
 // ---- static frontend -------------------------------------------------------
 const dist = path.join(__dirname, '..', 'dist');
 app.use(express.static(dist));
@@ -218,4 +222,8 @@ app.use((err, _req, res, _next) => {
 });
 
 const port = process.env.PORT || 8787;
-app.listen(port, () => console.log(`Psychtrix backend listening on :${port}`));
+app.listen(port, () => {
+  console.log(`Psychtrix backend listening on :${port}`);
+  // Weekly newsletter automation (no-op until an admin enables it in the console).
+  startNewsletterScheduler();
+});

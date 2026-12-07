@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Users, UserPlus, Activity, BarChart3, Database, MessageCircle, FileText,
   Download, Search, Send, Mail, ShieldCheck, Shield, Loader2, RefreshCw, Info, AlertTriangle,
+  Newspaper, CalendarClock, CheckCircle2,
 } from 'lucide-react';
 import { apiRequest } from '../lib/supabase';
 
-type Tab = 'overview' | 'users' | 'announce';
+type Tab = 'overview' | 'users' | 'announce' | 'newsletter';
 
 interface Overview {
   totalUsers: number; newUsers7d: number; newUsers30d: number;
@@ -62,7 +63,7 @@ export function AdminDashboard({ currentUserId }: { currentUserId?: string }) {
         <p className="text-sm text-gray-500 mt-0.5">Usage, your registered users, and announcements — all first-party data for this app.</p>
       </div>
       <div className="flex flex-wrap gap-2 border-b border-gray-200">
-        {([['overview', 'Overview', BarChart3], ['users', 'Users', Users], ['announce', 'Announcements', Mail]] as const).map(([id, label, Icon]) => (
+        {([['overview', 'Overview', BarChart3], ['users', 'Users', Users], ['announce', 'Announcements', Mail], ['newsletter', 'Newsletter', Newspaper]] as const).map(([id, label, Icon]) => (
           <button key={id} onClick={() => setTab(id)}
             className={`flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium border-b-2 -mb-px transition ${
               tab === id ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
@@ -73,6 +74,7 @@ export function AdminDashboard({ currentUserId }: { currentUserId?: string }) {
       {tab === 'overview' && <OverviewTab />}
       {tab === 'users' && <UsersTab currentUserId={currentUserId} />}
       {tab === 'announce' && <AnnounceTab />}
+      {tab === 'newsletter' && <NewsletterTab />}
     </div>
   );
 }
@@ -333,6 +335,164 @@ function AnnounceTab() {
               <li key={i} className="bg-white border border-gray-200 rounded-lg p-2.5 text-sm">
                 <p className="font-medium text-gray-800 truncate">{h.subject}</p>
                 <p className="text-xs text-gray-500">{fmtDate(h.created_at)} · {h.audience} · {h.sent}/{h.recipients} sent{h.failed ? ` · ${h.failed} failed` : ''}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface NewsletterStatus {
+  enabled: boolean; send_dow: number; send_hour: number; dowLabel: string;
+  lastSentAt: string | null; lastSentWeek: string | null; nextRun: string | null;
+  recipientCount: number; mailConfigured: boolean;
+  currentTip: { tool: string; title: string; body: string };
+  history: { week: string; kind: string; subject: string; recipients: number; sent: number; failed: number; created_at: string }[];
+}
+
+const DOW_LABELS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const fmtDateTime = (s: string | null) => s ? new Date(s).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—';
+
+function NewsletterTab() {
+  const [data, setData] = useState<NewsletterStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState<'test' | 'now' | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+
+  const load = async () => {
+    setLoading(true); setErr(null);
+    const { status, body } = await apiRequest('/admin/newsletter');
+    if (status === 200) setData(body);
+    else setErr(body?.error || (status === 403 ? 'Admin access required.' : 'Could not load newsletter settings.'));
+    setLoading(false);
+  };
+  useEffect(() => { load(); }, []);
+
+  const saveSettings = async (patch: Partial<Pick<NewsletterStatus, 'enabled' | 'send_dow' | 'send_hour'>>) => {
+    if (!data) return;
+    setSaving(true); setResult(null);
+    const prev = data;
+    setData({ ...data, ...patch }); // optimistic
+    const { status, body } = await apiRequest('/admin/newsletter/settings', { method: 'POST', body: JSON.stringify(patch) });
+    if (status === 200) setData((d) => d ? { ...d, ...body } : d);
+    else { setData(prev); setResult(body?.error || 'Could not save.'); }
+    setSaving(false);
+  };
+
+  const sendTest = async () => {
+    setBusy('test'); setResult(null);
+    const { status, body } = await apiRequest('/admin/newsletter/test', { method: 'POST', body: '{}' });
+    setResult(status === 200 ? `Test sent to you (${body.sentTo}). Check your inbox, then enable the weekly send below.` : (body?.error || 'Test failed.'));
+    setBusy(null);
+  };
+
+  const sendNow = async () => {
+    if (!data) return;
+    if (!window.confirm(`Send this week’s newsletter now to ${data.recipientCount} user(s)? Each email includes a one-click unsubscribe link. This also counts as this week’s send, so the automatic one won’t duplicate it.`)) return;
+    setBusy('now'); setResult(null);
+    const { status, body } = await apiRequest('/admin/newsletter/send-now', { method: 'POST', body: '{}' });
+    if (status === 200) { setResult(`Done — ${body.sent} sent, ${body.failed} failed of ${body.recipients}.`); load(); }
+    else setResult(body?.error || 'Send failed.');
+    setBusy(null);
+  };
+
+  if (loading) return <Centered><Loader2 className="w-6 h-6 animate-spin text-blue-600" /></Centered>;
+  if (err) return <Notice tone="error">{err}</Notice>;
+  if (!data) return null;
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="lg:col-span-2 space-y-4">
+        {!data.mailConfigured && (
+          <Notice tone="warn">Email isn’t configured on the server yet. Set <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code> and <code>SMTP_PASS</code> (and optionally <code>MAIL_CONTACT</code>) in your Render environment, then the newsletter can send.</Notice>
+        )}
+
+        {/* Automation card */}
+        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-gray-800 flex items-center gap-1.5"><CalendarClock className="w-4 h-4 text-blue-600" /> Weekly automation</p>
+              <p className="text-xs text-gray-500 mt-0.5">A branded tips-and-updates email goes out automatically each week to your registered users (opted-out users are always skipped).</p>
+            </div>
+            <button
+              onClick={() => saveSettings({ enabled: !data.enabled })}
+              disabled={saving || !data.mailConfigured}
+              aria-pressed={data.enabled}
+              title={data.enabled ? 'Automation is on — click to pause' : 'Automation is off — click to enable'}
+              className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition disabled:opacity-50 ${data.enabled ? 'bg-emerald-500' : 'bg-gray-300'}`}>
+              <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${data.enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />
+            </button>
+          </div>
+
+          <div className={`text-sm font-medium ${data.enabled ? 'text-emerald-700' : 'text-gray-500'} flex items-center gap-1.5`}>
+            {data.enabled ? <><CheckCircle2 className="w-4 h-4" /> On — next send {fmtDateTime(data.nextRun)}</> : <>Paused — turn on to start weekly sends</>}
+          </div>
+
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Send day</label>
+              <select value={data.send_dow} onChange={(e) => saveSettings({ send_dow: Number(e.target.value) })} disabled={saving}
+                className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400">
+                {DOW_LABELS.map((d, i) => <option key={i} value={i}>{d}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Hour (UTC)</label>
+              <select value={data.send_hour} onChange={(e) => saveSettings({ send_hour: Number(e.target.value) })} disabled={saving}
+                className="px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-400">
+                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+              </select>
+            </div>
+            <p className="text-xs text-gray-500 pb-2">Reaches <strong>{data.recipientCount}</strong> user{data.recipientCount === 1 ? '' : 's'} · last sent {fmtDateTime(data.lastSentAt)}</p>
+          </div>
+        </div>
+
+        {/* This week's content preview */}
+        <div className="bg-white border border-gray-200 rounded-xl p-4">
+          <p className="text-sm font-semibold text-gray-800 mb-2">This week’s tip <span className="text-xs font-normal text-gray-400">(rotates automatically)</span></p>
+          <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-600">{data.currentTip.tool}</p>
+            <p className="text-sm font-semibold text-gray-900 mt-0.5">{data.currentTip.title}</p>
+            <p className="text-sm text-gray-600 mt-1 leading-relaxed">{data.currentTip.body}</p>
+          </div>
+          <p className="text-xs text-gray-400 mt-2">Each email also lists your most recent Research Note publications and a one-click unsubscribe link.</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={sendTest} disabled={busy !== null || !data.mailConfigured}
+            className="px-4 py-2 text-sm font-medium bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 inline-flex items-center gap-1.5 disabled:opacity-50">
+            {busy === 'test' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />} Send test to me
+          </button>
+          <button onClick={sendNow} disabled={busy !== null || !data.mailConfigured}
+            className="px-4 py-2 text-sm font-medium bg-blue-600 text-white rounded-lg hover:bg-blue-700 inline-flex items-center gap-1.5 disabled:opacity-50">
+            {busy === 'now' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Send now to {data.recipientCount}
+          </button>
+          {result && <span className="text-sm text-gray-600">{result}</span>}
+        </div>
+
+        <Notice tone="info">
+          Emails go only to your own registered users — never a purchased or scraped list. Everyone can unsubscribe in one click and is then skipped forever. “Send now” is the manual option for when you need to reach people between weekly sends.
+        </Notice>
+      </div>
+
+      {/* Recent sends */}
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-sm font-semibold text-gray-800">Recent sends</p>
+          <button onClick={load} className="text-xs text-gray-500 hover:text-gray-800 inline-flex items-center gap-1"><RefreshCw className="w-3.5 h-3.5" /> Refresh</button>
+        </div>
+        {data.history.length === 0 ? <p className="text-sm text-gray-400">None sent yet.</p> : (
+          <ul className="space-y-2">
+            {data.history.map((h, i) => (
+              <li key={i} className="bg-white border border-gray-200 rounded-lg p-2.5 text-sm">
+                <p className="font-medium text-gray-800 truncate">{h.subject}</p>
+                <p className="text-xs text-gray-500">
+                  {fmtDate(h.created_at)} · <span className="capitalize">{h.kind}</span> · {h.sent}/{h.recipients} sent{h.failed ? ` · ${h.failed} failed` : ''}
+                </p>
               </li>
             ))}
           </ul>
