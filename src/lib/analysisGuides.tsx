@@ -155,6 +155,8 @@ export const GUIDES: Record<string, AnalysisGuide> = {
       { text: 'Read ΔCFI at each step: a drop > .01 means that level fails. Reaching scalar invariance licenses comparing group means.', why: 'Only once loadings and intercepts are equal (scalar) can a group difference in scores be read as real, not a measurement artefact.', tip: 'If a level fails on just one or two items, free those parameters for partial invariance.' },
     ],
     screens: [
+      { image: '/guides/invariance-setup.png', afterStep: 1, caption: 'The invariance setup: choose a grouped dataset (1), add a factor and assign its items (2), and pick the grouping variable (3).',
+        pins: [{ n: 1, x: 50, y: 18 }, { n: 2, x: 94, y: 55 }, { n: 3, x: 50, y: 31 }] },
       { image: '/guides/invariance.png', afterStep: 5, caption: 'Fit at each level (4) and the ΔCFI test that passes or fails it (5).',
         pins: [{ n: 4, x: 50, y: 22 }, { n: 5, x: 85, y: 67 }] },
     ],
@@ -189,6 +191,8 @@ export const GUIDES: Record<string, AnalysisGuide> = {
       { text: 'Read each item’s DIF class: A = negligible, B = moderate, C = large. Revise B items; usually drop C items.', why: 'The class says how much an item favours one group at equal trait levels — large DIF biases the whole scale.' },
     ],
     screens: [
+      { image: '/guides/dif-setup.png', afterStep: 1, caption: 'The DIF setup: choose a grouped dataset (1), pick the grouping variable (2) and a method (3), then tick the items and run.',
+        pins: [{ n: 1, x: 28, y: 23 }, { n: 2, x: 74, y: 23 }, { n: 3, x: 29, y: 37 }] },
       { image: '/guides/dif.png', afterStep: 5, caption: 'Run the test (4), then read each item’s DIF class (5).',
         pins: [{ n: 4, x: 50, y: 19 }, { n: 5, x: 59, y: 50 }] },
     ],
