@@ -218,6 +218,11 @@ export const GUIDES: Record<string, AnalysisGuide> = {
       { text: 'Run the adaptive simulation.', why: 'It walks a simulated test-taker through the bank, choosing each item at their current estimated level.' },
       { text: 'Review the resulting test length and measurement precision versus a fixed-length test.', why: 'The payoff of CAT is the same precision in far fewer items — this is where you see it.' },
     ],
+    screens: [
+      { image: '/guides/adaptive.png', afterStep: 3, caption: 'The live CAT session (3): after each answer θ updates and the standard error — the measurement precision (4) — shrinks, with items used vs remaining as the test length.',
+        pins: [{ n: 3, x: 5, y: 13 }, { n: 4, x: 73, y: 42 }] },
+      { image: '/guides/adaptive-trajectory.png', afterStep: 4, caption: 'The ability estimate (θ) converging as each item is chosen at the test-taker’s current level — reaching target precision in far fewer items than a fixed-length test.' },
+    ],
   },
   'path': {
     id: 'path',
