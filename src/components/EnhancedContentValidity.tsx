@@ -175,7 +175,7 @@ export function EnhancedContentValidity() {
         exportToJSON({ results: data, method: activeMethod, scviAverage }, methodName);
         break;
       case 'pdf':
-        exportResultsToPDF({ results: data, method: activeMethod }, `Content_Validity_${methodName}`);
+        exportResultsToPDF({ results: data, method: activeMethod, scviAverage, numExperts: experts.length }, `Content_Validity_${methodName}`);
         break;
     }
   };

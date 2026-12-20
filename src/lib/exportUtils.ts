@@ -49,8 +49,302 @@ export const exportChartAsImage = (chartRef: React.RefObject<ChartJSOrUndefined<
   });
 };
 
+// ── Shared report-body builders (used by PDF/HTML/Word report exporters) ──────
+// These render COMPLETE result sets. Every table is emitted only when data is
+// present, so reports never contain empty skeletons, and the generic fallback
+// guarantees no analysis ever produces a blank report.
+const _rnum = (v: any, d = 3) => (v == null || v === '' || isNaN(Number(v))) ? '—' : Number(v).toFixed(d);
+const _rp = (v: any) => (v == null || v === '' || isNaN(Number(v))) ? '—' : (Number(v) < 0.001 ? '< .001' : Number(v).toFixed(3));
+const _resc = (v: any) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const _titleCase = (k: string) => String(k).replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').replace(/^\w/, c => c.toUpperCase()).trim();
+
+// Generic fallback — walks any results object so a report is never blank.
+const buildGenericReportBody = (results: any): string => {
+  if (results == null) return '<p>No results available to export.</p>';
+  if (typeof results !== 'object') return `<p>${_resc(results)}</p>`;
+  const parts: string[] = [];
+  const scalars: Array<[string, any]> = [];
+  const tableFor = (rows: any[], cols: string[]) => `<table>
+    <thead><tr>${cols.map(c => `<th>${_resc(_titleCase(c))}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r: any) => `<tr>${cols.map(c => { const cell = r?.[c]; return `<td>${typeof cell === 'number' ? _rnum(cell) : _resc(cell != null && typeof cell === 'object' ? JSON.stringify(cell) : cell)}</td>`; }).join('')}</tr>`).join('')}</tbody>
+  </table>`;
+  const colsOf = (arr: any[]) => Array.from(new Set(arr.flatMap((r: any) => Object.keys(r || {}))));
+
+  const entries = Array.isArray(results) ? results.map((v, i) => [String(i), v] as [string, any]) : Object.entries(results);
+  entries.forEach(([key, val]) => {
+    if (val == null || typeof val === 'function') return;
+    if (Array.isArray(val)) {
+      if (!val.length) return;
+      if (typeof val[0] === 'object' && val[0] !== null) {
+        parts.push(`<h2>${_resc(_titleCase(key))}</h2>${tableFor(val, colsOf(val))}`);
+      } else {
+        parts.push(`<h2>${_resc(_titleCase(key))}</h2><p>${val.map((v: any) => _resc(typeof v === 'number' ? _rnum(v) : v)).join(', ')}</p>`);
+      }
+    } else if (typeof val === 'object') {
+      const flatRows = Object.entries(val).filter(([, v]) => v != null && typeof v !== 'object' && typeof v !== 'function');
+      if (flatRows.length) parts.push(`<h2>${_resc(_titleCase(key))}</h2><table>
+        <thead><tr><th>Field</th><th>Value</th></tr></thead>
+        <tbody>${flatRows.map(([k, v]: any) => `<tr><td>${_resc(_titleCase(k))}</td><td>${typeof v === 'number' ? _rnum(v) : _resc(v)}</td></tr>`).join('')}</tbody>
+      </table>`);
+      Object.entries(val).forEach(([k, v]) => {
+        if (Array.isArray(v) && v.length && typeof v[0] === 'object') {
+          parts.push(`<h3>${_resc(_titleCase(key))} — ${_resc(_titleCase(k))}</h3>${tableFor(v, colsOf(v))}`);
+        }
+      });
+    } else {
+      scalars.push([key, val]);
+    }
+  });
+  if (scalars.length) parts.unshift(`<h2>Summary</h2><div style="margin:20px 0;">${scalars.map(([k, v]) => `<div class="metric-box"><div class="metric-label">${_resc(_titleCase(k))}</div><div class="metric-value">${typeof v === 'number' ? _rnum(v) : _resc(v)}</div></div>`).join('')}</div>`);
+  return parts.length ? parts.join('\n') : '<p>No tabular results available to export.</p>';
+};
+
+// Content Validity (CVR / CVI) — complete item-level tables + overall indices.
+const buildContentValidityReportBody = (payload: any): string => {
+  const rows: any[] = Array.isArray(payload?.results) ? payload.results : (Array.isArray(payload) ? payload : []);
+  if (!rows.length) return '<p>No content-validity results available. Please run the analysis first.</p>';
+  const method = payload?.method === 'cvr' ? 'cvr' : payload?.method === 'cvi' ? 'cvi'
+    : (rows[0] && ('cvr' in rows[0] || 'essential' in rows[0]) ? 'cvr' : 'cvi');
+  const parts: string[] = [];
+
+  if (method === 'cvr') {
+    const nSig = rows.filter(r => r.isSignificant).length;
+    parts.push(`<h2>Content Validity Ratio (CVR — Lawshe, 1975)</h2>
+      <div style="margin:20px 0;">
+        <div class="metric-box"><div class="metric-label">Items retained (CVR ≥ critical)</div><div class="metric-value">${nSig} / ${rows.length}</div></div>
+        <div class="metric-box"><div class="metric-label">Critical value (n = ${payload?.numExperts ?? '—'} experts)</div><div class="metric-value">${_rnum(rows[0]?.criticalValue)}</div></div>
+      </div>
+      <table>
+        <thead><tr><th>Item</th><th>Essential</th><th>Useful</th><th>Not Necessary</th><th>CVR</th><th>Critical Value</th><th>Decision</th></tr></thead>
+        <tbody>${rows.map(r => `<tr>
+          <td>${_resc(r.itemName)}</td>
+          <td>${r.essential ?? '—'}</td>
+          <td>${r.useful ?? '—'}</td>
+          <td>${r.notNecessary ?? '—'}</td>
+          <td><strong>${_rnum(r.cvr)}</strong></td>
+          <td>${_rnum(r.criticalValue)}</td>
+          <td>${r.isSignificant ? 'Retain' : 'Review / Drop'}</td>
+        </tr>`).join('')}</tbody>
+      </table>`);
+  } else {
+    const nOk = rows.filter(r => r.isAcceptable).length;
+    const scvi = payload?.scviAverage != null ? payload.scviAverage
+      : rows.reduce((s, r) => s + (Number(r.iCVI) || 0), 0) / rows.length;
+    parts.push(`<h2>Content Validity Index (I-CVI / S-CVI)</h2>
+      <div style="margin:20px 0;">
+        <div class="metric-box"><div class="metric-label">Acceptable items (I-CVI)</div><div class="metric-value">${nOk} / ${rows.length}</div></div>
+        <div class="metric-box"><div class="metric-label">S-CVI / Average</div><div class="metric-value">${_rnum(scvi)}</div></div>
+      </div>
+      <table>
+        <thead><tr><th>Item</th><th>Experts rating relevant</th><th>Total experts</th><th>I-CVI</th><th>Decision</th></tr></thead>
+        <tbody>${rows.map(r => `<tr>
+          <td>${_resc(r.itemName)}</td>
+          <td>${r.relevantCount ?? '—'}</td>
+          <td>${r.totalExperts ?? '—'}</td>
+          <td><strong>${_rnum(r.iCVI)}</strong></td>
+          <td>${r.isAcceptable ? 'Acceptable' : 'Review / Revise'}</td>
+        </tr>`).join('')}</tbody>
+      </table>`);
+  }
+
+  parts.push(`<div class="guideline">
+    <h3>Interpretation Guidelines</h3>
+    <ul>
+      <li><strong>CVR:</strong> retain items at or above Lawshe's critical value for the number of experts.</li>
+      <li><strong>I-CVI:</strong> ≥ 0.78 acceptable (6+ experts); 1.00 required with fewer than 6 experts.</li>
+      <li><strong>S-CVI/Ave:</strong> ≥ 0.90 indicates excellent overall content validity.</li>
+    </ul>
+  </div>`);
+  return parts.join('\n');
+};
+
+// Measurement Invariance — reads the correct results.models nesting and emits
+// every section shown on screen.
+const buildInvarianceReportBody = (results: any): string => {
+  const parts: string[] = [];
+  const models = results?.models || {};
+  const groups: string[] = results?.groups || [];
+  const sizes = results?.groupSizes || {};
+
+  if (groups.length) parts.push(`<h2>Groups</h2><table>
+    <thead><tr><th>Group</th><th>N</th></tr></thead>
+    <tbody>${groups.map(g => `<tr><td>${_resc(g)}</td><td>${sizes[g] ?? '—'}</td></tr>`).join('')}</tbody>
+  </table>`);
+
+  const levels: Array<[string, string]> = [['Configural', 'configural'], ['Metric', 'metric'], ['Scalar', 'scalar'], ['Strict', 'strict']];
+  if (levels.some(([, k]) => models[k])) parts.push(`<h2>Invariance Model Fit</h2><table>
+    <thead><tr><th>Model</th><th>χ²</th><th>df</th><th>p</th><th>CFI</th><th>TLI</th><th>RMSEA [90% CI]</th><th>SRMR</th><th>AIC</th><th>BIC</th></tr></thead>
+    <tbody>${levels.map(([label, k]) => { const m = models[k]; if (!m) return ''; return `<tr>
+      <td><strong>${label}</strong></td><td>${_rnum(m.chisq, 2)}</td><td>${m.df ?? '—'}</td><td>${_rp(m.pvalue)}</td>
+      <td>${_rnum(m.cfi)}</td><td>${_rnum(m.tli)}</td>
+      <td>${_rnum(m.rmsea)}${m.rmsea_ci_lower != null ? ` [${_rnum(m.rmsea_ci_lower)}, ${_rnum(m.rmsea_ci_upper)}]` : ''}</td>
+      <td>${_rnum(m.srmr)}</td><td>${_rnum(m.aic, 2)}</td><td>${_rnum(m.bic, 2)}</td></tr>`; }).join('')}</tbody>
+  </table>`);
+
+  const comps = results?.comparisons || [];
+  if (comps.length) parts.push(`<h2>Model Comparisons</h2><table>
+    <thead><tr><th>Comparison</th><th>Δχ²</th><th>Δdf</th><th>p</th><th>ΔCFI</th><th>ΔRMSEA</th><th>ΔSRMR</th><th>Decision</th></tr></thead>
+    <tbody>${comps.map((c: any) => `<tr>
+      <td>${_resc(c.comparison)}</td><td>${_rnum(c.deltaChisq, 2)}</td><td>${c.deltaDf ?? '—'}</td><td>${_rp(c.pvalue)}</td>
+      <td>${_rnum(c.deltaCFI)}</td><td>${_rnum(c.deltaRMSEA)}</td><td>${_rnum(c.deltaSRMR)}</td>
+      <td><strong>${_resc(c.decision)}</strong></td></tr>`).join('')}</tbody>
+  </table>${comps.map((c: any) => c.interpretation ? `<div class="interpretation"><strong>${_resc(c.comparison)}:</strong> ${_resc(c.interpretation)}</div>` : '').join('')}`);
+
+  const es = results?.effectSizes;
+  if (es) {
+    const r2 = (o: any) => o ? `w = ${_rnum(o.w)} (${_resc(o.interpretation)})` : '—';
+    parts.push(`<h2>Effect Sizes</h2><table>
+      <thead><tr><th>Transition</th><th>Effect size</th></tr></thead>
+      <tbody>
+        <tr><td>Configural → Metric</td><td>${r2(es.configural_metric)}</td></tr>
+        <tr><td>Metric → Scalar</td><td>${r2(es.metric_scalar)}</td></tr>
+        <tr><td>Scalar → Strict</td><td>${r2(es.scalar_strict)}</td></tr>
+      </tbody>
+    </table>`);
+  }
+
+  const pi = results?.partialInvariance || [];
+  if (pi.length) parts.push(`<h2>Partial Invariance</h2><table>
+    <thead><tr><th>Item</th><th>Parameter</th><th>Constraint Released</th><th>Δχ² Improvement</th><th>ΔCFI Improvement</th></tr></thead>
+    <tbody>${pi.map((p: any) => `<tr><td>${_resc(p.item)}</td><td>${_resc(p.parameter)}</td><td>${p.constraintReleased ? 'Yes' : 'No'}</td><td>${_rnum(p.improvementChisq, 2)}</td><td>${_rnum(p.improvementCFI)}</td></tr>`).join('')}</tbody>
+  </table>`);
+
+  const lmd = results?.latentMeanDifferences || [];
+  if (lmd.length) parts.push(`<h2>Latent Mean Differences</h2><table>
+    <thead><tr><th>Factor</th><th>Group 1</th><th>Group 2</th><th>Difference</th><th>SE</th><th>z</th><th>p</th><th>Cohen's d</th><th>Interpretation</th></tr></thead>
+    <tbody>${lmd.map((d: any) => `<tr><td>${_resc(d.factor)}</td><td>${_resc(d.group1)}</td><td>${_resc(d.group2)}</td><td>${_rnum(d.difference)}</td><td>${_rnum(d.se)}</td><td>${_rnum(d.z, 2)}</td><td>${_rp(d.pvalue)}</td><td>${_rnum(d.cohensD)}</td><td>${_resc(d.interpretation)}</td></tr>`).join('')}</tbody>
+  </table>`);
+
+  const mi = results?.modificationIndices || [];
+  if (mi.length) parts.push(`<h2>Modification Indices</h2><table>
+    <thead><tr><th>Parameter</th><th>Item</th><th>Group</th><th>MI</th><th>EPC</th><th>Std EPC</th><th>Interpretation</th></tr></thead>
+    <tbody>${[...mi].sort((a: any, b: any) => (b.mi ?? 0) - (a.mi ?? 0)).map((m: any) => `<tr><td>${_resc(m.parameter)}</td><td>${_resc(m.item)}</td><td>${_resc(m.group)}</td><td>${_rnum(m.mi, 2)}</td><td>${_rnum(m.epc)}</td><td>${_rnum(m.sepc)}</td><td>${_resc(m.interpretation)}</td></tr>`).join('')}</tbody>
+  </table>`);
+
+  const pw = results?.powerAnalysis;
+  if (pw) parts.push(`<h2>Power Analysis</h2><table>
+    <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+    <tbody>
+      <tr><td>Sample size per group</td><td>${pw.sampleSizePerGroup ?? '—'}</td></tr>
+      <tr><td>Statistical power</td><td>${_rnum(pw.power)}</td></tr>
+      <tr><td>Min. detectable ΔCFI</td><td>${_rnum(pw.minDetectableDelta?.cfi)}</td></tr>
+      <tr><td>Min. detectable ΔRMSEA</td><td>${_rnum(pw.minDetectableDelta?.rmsea)}</td></tr>
+    </tbody>
+  </table>${pw.recommendation ? `<div class="interpretation">${_resc(pw.recommendation)}</div>` : ''}`);
+
+  parts.push(`<div class="guideline">
+    <h3>Decision Criteria</h3>
+    <ul>
+      <li><strong>ΔCFI ≤ 0.010</strong> and <strong>ΔRMSEA ≤ 0.015</strong> support invariance at that level.</li>
+      <li>Establish configural before metric, metric before scalar, and scalar before strict invariance.</li>
+      <li>If a level fails, test partial invariance by freeing non-invariant parameters.</li>
+    </ul>
+  </div>`);
+
+  return parts.some(p => p.includes('<table')) ? parts.join('\n') : buildGenericReportBody(results);
+};
+
+// Multi-group SEM — nested model fit, comparisons, cross-group path tests,
+// moderation, and per-group parameter estimates.
+const buildMultiGroupReportBody = (results: any): string => {
+  const parts: string[] = [];
+  const models = results?.models || {};
+  const groups: string[] = results?.groups || [];
+  const sizes = results?.groupSizes || {};
+
+  if (groups.length) parts.push(`<h2>Groups</h2><table>
+    <thead><tr><th>Group</th><th>N</th></tr></thead>
+    <tbody>${groups.map(g => `<tr><td>${_resc(g)}</td><td>${sizes[g] ?? '—'}</td></tr>`).join('')}</tbody>
+  </table>`);
+
+  const modelRows: Array<[string, string]> = [
+    ['Unconstrained (configural)', 'unconstrained'],
+    ['Measurement-constrained (metric)', 'measurementConstrained'],
+    ['Structural-constrained', 'structuralConstrained'],
+    ['Fully constrained', 'fullyConstrained'],
+  ];
+  if (modelRows.some(([, k]) => models[k])) parts.push(`<h2>Nested Model Fit</h2><table>
+    <thead><tr><th>Model</th><th>χ²</th><th>df</th><th>p</th><th>CFI</th><th>TLI</th><th>RMSEA [90% CI]</th><th>SRMR</th><th>AIC</th><th>BIC</th></tr></thead>
+    <tbody>${modelRows.map(([label, k]) => { const m = models[k]; if (!m) return ''; return `<tr>
+      <td>${label}</td><td>${_rnum(m.chisq, 2)}</td><td>${m.df ?? '—'}</td><td>${_rp(m.pvalue)}</td>
+      <td>${_rnum(m.cfi)}</td><td>${_rnum(m.tli)}</td>
+      <td>${_rnum(m.rmsea)}${m.rmsea_ci_lower != null ? ` [${_rnum(m.rmsea_ci_lower)}, ${_rnum(m.rmsea_ci_upper)}]` : ''}</td>
+      <td>${_rnum(m.srmr)}</td><td>${_rnum(m.aic, 2)}</td><td>${_rnum(m.bic, 2)}</td></tr>`; }).join('')}</tbody>
+  </table>`);
+
+  const comps = results?.comparisons || [];
+  if (comps.length) parts.push(`<h2>Invariance Model Comparisons</h2><table>
+    <thead><tr><th>Comparison</th><th>Δχ²</th><th>Δdf</th><th>p</th><th>ΔCFI</th><th>ΔRMSEA</th><th>ΔSRMR</th><th>Decision</th></tr></thead>
+    <tbody>${comps.map((c: any) => `<tr>
+      <td>${_resc(c.comparison)}</td><td>${_rnum(c.deltaChisq, 2)}</td><td>${c.deltaDf ?? '—'}</td><td>${_rp(c.pvalue)}</td>
+      <td>${_rnum(c.deltaCFI)}</td><td>${_rnum(c.deltaRMSEA)}</td><td>${_rnum(c.deltaSRMR)}</td>
+      <td><strong>${_resc(c.decision)}</strong></td></tr>`).join('')}</tbody>
+  </table>${comps.map((c: any) => c.interpretation ? `<div class="interpretation"><strong>${_resc(c.comparison)}:</strong> ${_resc(c.interpretation)}</div>` : '').join('')}`);
+
+  const pc = results?.pathComparisons || [];
+  if (pc.length) parts.push(`<h2>Path Coefficient Comparisons Across Groups</h2><table>
+    <thead><tr><th>Path</th><th>Group 1</th><th>Group 2</th><th>Difference</th><th>Critical Ratio</th><th>p</th><th>Significant</th></tr></thead>
+    <tbody>${pc.map((p: any) => `<tr>
+      <td>${_resc(p.from)} → ${_resc(p.to)}</td><td>${_rnum(p.group1Value)}</td><td>${_rnum(p.group2Value)}</td>
+      <td>${_rnum(p.difference)}</td><td>${_rnum(p.criticalRatio, 2)}</td><td>${_rp(p.pvalue)}</td>
+      <td>${p.significant ? 'Yes' : 'No'}</td></tr>`).join('')}</tbody>
+  </table>`);
+
+  const mod = results?.moderation || [];
+  if (mod.length) parts.push(`<h2>Moderation Effects</h2><table>
+    <thead><tr><th>Path</th><th>Moderator</th><th>Effect Size</th><th>Interpretation</th></tr></thead>
+    <tbody>${mod.map((m: any) => `<tr>
+      <td>${_resc(m.from)} → ${_resc(m.to)}</td><td>${_resc(m.moderator)}</td><td>${_rnum(m.effectSize)}</td>
+      <td>${_resc(m.interpretation)}</td></tr>`).join('')}</tbody>
+  </table>`);
+
+  const gp = results?.groupParameters || {};
+  Object.keys(gp).forEach((g) => {
+    const p = gp[g] || {};
+    const fl = p.measurementModel?.factorLoadings || [];
+    const rel = p.measurementModel?.reliability || {};
+    const paths = p.structuralModel?.paths || [];
+    const rsq = p.structuralModel?.rSquared || {};
+    const sub: string[] = [`<h2>Group: ${_resc(g)} — Parameter Estimates</h2>`];
+    if (fl.length) sub.push(`<h3>Factor Loadings</h3><table>
+      <thead><tr><th>Item</th><th>Factor</th><th>λ</th><th>SE</th><th>z</th><th>p</th></tr></thead>
+      <tbody>${fl.map((l: any) => `<tr><td>${_resc(l.item)}</td><td>${_resc(l.factor)}</td><td>${_rnum(l.loading)}</td><td>${_rnum(l.se)}</td><td>${_rnum(l.z, 2)}</td><td>${_rp(l.pvalue)}</td></tr>`).join('')}</tbody>
+    </table>`);
+    const relRows = Object.entries(rel);
+    if (relRows.length) sub.push(`<h3>Reliability &amp; Validity</h3><table>
+      <thead><tr><th>Factor</th><th>α</th><th>CR</th><th>AVE</th></tr></thead>
+      <tbody>${relRows.map(([f, r]: any) => `<tr><td>${_resc(f)}</td><td>${_rnum(r.cronbach_alpha)}</td><td>${_rnum(r.composite_reliability)}</td><td>${_rnum(r.ave)}</td></tr>`).join('')}</tbody>
+    </table>`);
+    if (paths.length) sub.push(`<h3>Structural Paths</h3><table>
+      <thead><tr><th>From</th><th>To</th><th>β (std)</th><th>B (unstd)</th><th>SE</th><th>z</th><th>p</th></tr></thead>
+      <tbody>${paths.map((pt: any) => `<tr><td>${_resc(pt.from)}</td><td>${_resc(pt.to)}</td><td>${_rnum(pt.std_coefficient)}</td><td>${_rnum(pt.coefficient)}</td><td>${_rnum(pt.se)}</td><td>${_rnum(pt.z, 2)}</td><td>${_rp(pt.pvalue)}</td></tr>`).join('')}</tbody>
+    </table>`);
+    const rsqRows = Object.entries(rsq);
+    if (rsqRows.length) sub.push(`<h3>R² Variance Explained</h3><table>
+      <thead><tr><th>Variable</th><th>R²</th></tr></thead>
+      <tbody>${rsqRows.map(([v, r]: any) => `<tr><td>${_resc(v)}</td><td>${_rnum(r)}</td></tr>`).join('')}</tbody>
+    </table>`);
+    if (sub.length > 1) parts.push(sub.join('\n'));
+  });
+
+  return parts.some(p => p.includes('<table')) ? parts.join('\n') : buildGenericReportBody(results);
+};
+
+// Routes a results object to the matching complete body builder. Matching is
+// tolerant of the suffixed/underscored analysis labels callers pass in.
+const buildReportBodyFor = (results: any, analysisType: string): string => {
+  const t = String(analysisType || '').toLowerCase();
+  if (t.includes('content') || t.includes('cvr') || t.includes('cvi')) return buildContentValidityReportBody(results);
+  if (t.includes('multigroup') || t.includes('multi-group') || t.includes('multi_group') || t.includes('multi group')) return buildMultiGroupReportBody(results);
+  if (t.includes('invariance')) return buildInvarianceReportBody(results);
+  if (t.includes('cfa')) return buildCFAReportBody(results);
+  if (t.includes('sem')) return buildSEMReportBody(results);
+  return buildGenericReportBody(results);
+};
+
 export const exportResultsToPDF = (results: any, analysisType: string) => {
   const timestamp = new Date().toLocaleString();
+  const prettyType = String(analysisType || 'Analysis').replace(/_/g, ' ').trim();
 
   let htmlContent = `
     <!DOCTYPE html>
@@ -139,187 +433,12 @@ export const exportResultsToPDF = (results: any, analysisType: string) => {
       </style>
     </head>
     <body>
-      <h1>${analysisType} Analysis Report</h1>
+      <h1>${prettyType} Report</h1>
       <p><strong>Generated:</strong> ${timestamp}</p>
       <p><strong>Platform:</strong> Psychtrix Web - Advanced Psychometric Analysis</p>
   `;
 
-  if (analysisType === 'CFA') {
-    htmlContent += `
-      <h2>Model Fit Indices</h2>
-      <div style="margin: 20px 0;">
-        <div class="metric-box">
-          <div class="metric-label">Chi-Square (χ²)</div>
-          <div class="metric-value">${results.fitIndices.chisq}</div>
-          <div class="metric-label">df = ${results.fitIndices.df}, p = ${results.fitIndices.pvalue}</div>
-        </div>
-        <div class="metric-box">
-          <div class="metric-label">CFI</div>
-          <div class="metric-value">${results.fitIndices.cfi}</div>
-          <div class="metric-label">${parseFloat(results.fitIndices.cfi) > 0.95 ? 'Excellent' : parseFloat(results.fitIndices.cfi) > 0.90 ? 'Good' : 'Poor'}</div>
-        </div>
-        <div class="metric-box">
-          <div class="metric-label">TLI</div>
-          <div class="metric-value">${results.fitIndices.tli}</div>
-          <div class="metric-label">${parseFloat(results.fitIndices.tli) > 0.95 ? 'Excellent' : parseFloat(results.fitIndices.tli) > 0.90 ? 'Good' : 'Poor'}</div>
-        </div>
-        <div class="metric-box">
-          <div class="metric-label">RMSEA</div>
-          <div class="metric-value">${results.fitIndices.rmsea}</div>
-          <div class="metric-label">${parseFloat(results.fitIndices.rmsea) < 0.05 ? 'Excellent' : parseFloat(results.fitIndices.rmsea) < 0.08 ? 'Good' : 'Poor'}</div>
-        </div>
-        <div class="metric-box">
-          <div class="metric-label">SRMR</div>
-          <div class="metric-value">${results.fitIndices.srmr}</div>
-        </div>
-      </div>
-
-      <div class="guideline">
-        <h3>Fit Index Interpretation Guidelines</h3>
-        <ul>
-          <li><strong>CFI/TLI:</strong> > 0.95 excellent, > 0.90 acceptable</li>
-          <li><strong>RMSEA:</strong> < 0.05 excellent, < 0.08 acceptable</li>
-          <li><strong>SRMR:</strong> < 0.08 good fit</li>
-          <li><strong>χ²/df:</strong> < 3 acceptable, < 2 good</li>
-        </ul>
-      </div>
-
-      <h2>Standardized Factor Loadings</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th>Factor</th>
-            <th>Loading</th>
-            <th>SE</th>
-            <th>z-value</th>
-            <th>p-value</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${results.factorLoadings.map((fl: any) => `
-            <tr>
-              <td>${fl.item}</td>
-              <td>${fl.factor}</td>
-              <td><strong>${Number(fl.loading).toFixed(3)}</strong></td>
-              <td>${Number(fl.se).toFixed(3)}</td>
-              <td>${Number(fl.z ?? fl.zvalue).toFixed(3)}</td>
-              <td>${Number(fl.pvalue).toFixed(3)}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-
-      ${results.factorCorrelations.length > 0 ? `
-        <h2>Factor Correlations</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Factor 1</th>
-              <th>Factor 2</th>
-              <th>Correlation</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${results.factorCorrelations.map((fc: any) => `
-              <tr>
-                <td>${fc.factor1}</td>
-                <td>${fc.factor2}</td>
-                <td><strong>${fc.correlation}</strong></td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      ` : ''}
-
-      <h2>Modification Indices (MI > 10)</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>From</th>
-            <th>To</th>
-            <th>MI</th>
-            <th>EPC</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${results.modificationIndices.map((mi: any) => `
-            <tr>
-              <td>${mi.from}</td>
-              <td>${mi.to}</td>
-              <td><strong>${mi.mi}</strong></td>
-              <td>${mi.epc}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-      <p><em>MI: Modification Index | EPC: Expected Parameter Change</em></p>
-    `;
-  } else if (analysisType === 'Measurement Invariance') {
-    htmlContent += `
-      <h2>Invariance Test Summary</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Model</th>
-            <th>χ²</th>
-            <th>df</th>
-            <th>CFI</th>
-            <th>RMSEA</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Configural</strong></td>
-            <td>${results.configural.chisq}</td>
-            <td>${results.configural.df}</td>
-            <td>${results.configural.cfi}</td>
-            <td>${results.configural.rmsea}</td>
-          </tr>
-          <tr>
-            <td><strong>Metric</strong></td>
-            <td>${results.metric.chisq}</td>
-            <td>${results.metric.df}</td>
-            <td>${results.metric.cfi}</td>
-            <td>${results.metric.rmsea}</td>
-          </tr>
-          <tr>
-            <td><strong>Scalar</strong></td>
-            <td>${results.scalar.chisq}</td>
-            <td>${results.scalar.df}</td>
-            <td>${results.scalar.cfi}</td>
-            <td>${results.scalar.rmsea}</td>
-          </tr>
-          <tr>
-            <td><strong>Strict</strong></td>
-            <td>${results.strict.chisq}</td>
-            <td>${results.strict.df}</td>
-            <td>${results.strict.cfi}</td>
-            <td>${results.strict.rmsea}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h2>Model Comparisons</h2>
-      ${results.comparisons.map((comp: any) => `
-        <div class="interpretation">
-          <strong>${comp.comparison}</strong><br>
-          ΔCFI: ${comp.deltaCFI} | ΔRMSEA: ${comp.deltaRMSEA}<br>
-          <strong>Decision:</strong> ${comp.decision}
-        </div>
-      `).join('')}
-
-      <div class="guideline">
-        <h3>Interpretation Guidelines</h3>
-        <ul>
-          <li><strong>ΔCFI ≤ -0.010:</strong> Invariance supported</li>
-          <li><strong>ΔRMSEA ≤ 0.015:</strong> Invariance supported</li>
-          <li>If both criteria met, proceed to next level of invariance</li>
-          <li>For partial invariance, free non-invariant parameters</li>
-        </ul>
-      </div>
-    `;
-  }
+  htmlContent += buildReportBodyFor(results, analysisType);
 
   htmlContent += `
       <div class="footer">
@@ -3279,57 +3398,27 @@ export const exportInvarianceToWord = (results: any, studyName: string = 'Measur
         body { font-family: 'Calibri', sans-serif; font-size: 11pt; line-height: 1.5; margin: 40px; }
         h1 { font-size: 16pt; font-weight: bold; margin-bottom: 12pt; color: #1e40af; }
         h2 { font-size: 14pt; font-weight: bold; margin-top: 18pt; margin-bottom: 10pt; color: #2563eb; }
+        h3 { font-size: 12pt; font-weight: bold; margin-top: 12pt; margin-bottom: 6pt; color: #3b82f6; }
         table { border-collapse: collapse; width: 100%; margin: 12pt 0; }
         th, td { border: 1px solid #000; padding: 6pt; text-align: left; }
         th { background-color: #dbeafe; font-weight: bold; }
         .supported { background-color: #dcfce7; }
         .not-supported { background-color: #fee2e2; }
         .info { color: #6b7280; font-size: 9pt; margin: 6pt 0; }
+        .interpretation { background-color: #fef3c7; padding: 8pt 10pt; margin: 8pt 0; border-left: 3pt solid #f59e0b; }
+        .guideline { background-color: #f3f4f6; padding: 8pt 10pt; margin: 8pt 0; border-left: 3pt solid #10b981; }
+        .metric-box { display: inline-block; margin: 6pt 10pt 6pt 0; padding: 8pt 12pt; background-color: #eff6ff; border-left: 3pt solid #3b82f6; }
+        .metric-label { font-size: 9pt; color: #6b7280; }
+        .metric-value { font-size: 16pt; font-weight: bold; color: #1e40af; }
       </style>
     </head>
     <body>
       <h1>${studyName}</h1>
       <p class="info">Generated: ${timestamp}</p>
 
-      <h2>Invariance Test Results</h2>
-      <table>
-        <tr>
-          <th>Model</th>
-          <th>χ²</th>
-          <th>df</th>
-          <th>CFI</th>
-          <th>RMSEA</th>
-          <th>ΔCFI</th>
-          <th>ΔRMSEA</th>
-          <th>Conclusion</th>
-        </tr>
-        ${['configural', 'metric', 'scalar', 'strict'].map(level => {
-          const model = results[level];
-          if (!model) return '';
-          return `
-            <tr class="${model.conclusion === 'supported' ? 'supported' : 'not-supported'}">
-              <td>${level.charAt(0).toUpperCase() + level.slice(1)}</td>
-              <td>${model.chisq || 'N/A'}</td>
-              <td>${model.df || 'N/A'}</td>
-              <td>${model.cfi || 'N/A'}</td>
-              <td>${model.rmsea || 'N/A'}</td>
-              <td>${model.deltaCFI || 'N/A'}</td>
-              <td>${model.deltaRMSEA || 'N/A'}</td>
-              <td>${model.conclusion || 'N/A'}</td>
-            </tr>
-          `;
-        }).join('')}
-      </table>
+      ${buildInvarianceReportBody(results)}
 
-      <h2>Invariance Decision Criteria</h2>
-      <ul>
-        <li>ΔCFI ≤ 0.010 indicates invariance is supported</li>
-        <li>ΔRMSEA ≤ 0.015 indicates invariance is supported</li>
-        <li>CFI ≥ 0.95 indicates good model fit</li>
-        <li>RMSEA ≤ 0.06 indicates good model fit</li>
-      </ul>
-
-      <p class="info">Note: Invariance path diagrams should be exported separately as PNG</p>
+      <p class="info">Note: Invariance path diagrams should be exported separately as PNG from the diagram toolbar.</p>
     </body>
     </html>
   `;
@@ -3408,6 +3497,12 @@ export const exportInvarianceToHTML = (results: any, studyName: string = 'Measur
         }
         .supported { background-color: #dcfce7; }
         .not-supported { background-color: #fee2e2; }
+        h3 { color: #3b82f6; font-size: 18px; margin-top: 24px; margin-bottom: 10px; }
+        .interpretation { background-color: #fef3c7; padding: 12px 16px; border-radius: 6px; margin: 12px 0; border-left: 4px solid #f59e0b; }
+        .guideline { background-color: #f9fafb; padding: 15px; border-radius: 8px; margin: 15px 0; border-left: 4px solid #10b981; }
+        .metric-box { display: inline-block; margin: 10px 15px 10px 0; padding: 15px 20px; border-radius: 8px; background-color: #eff6ff; border-left: 4px solid #3b82f6; }
+        .metric-label { font-size: 12px; color: #6b7280; margin-bottom: 5px; }
+        .metric-value { font-size: 24px; font-weight: bold; color: #1e40af; }
         .print-btn {
           background-color: #2563eb;
           color: white;
@@ -3441,45 +3536,9 @@ export const exportInvarianceToHTML = (results: any, studyName: string = 'Measur
         <p style="color: #6b7280; font-size: 14px;">Generated: ${timestamp}</p>
         <button class="print-btn" onclick="window.print()">Print Report</button>
 
-        <h2>Invariance Test Results</h2>
-        <table>
-          <tr>
-            <th>Model</th>
-            <th>χ²</th>
-            <th>df</th>
-            <th>CFI</th>
-            <th>RMSEA</th>
-            <th>ΔCFI</th>
-            <th>ΔRMSEA</th>
-            <th>Conclusion</th>
-          </tr>
-          ${['configural', 'metric', 'scalar', 'strict'].map(level => {
-            const model = results[level];
-            if (!model) return '';
-            return `
-              <tr class="${model.conclusion === 'supported' ? 'supported' : 'not-supported'}">
-                <td><strong>${level.charAt(0).toUpperCase() + level.slice(1)}</strong></td>
-                <td>${model.chisq || 'N/A'}</td>
-                <td>${model.df || 'N/A'}</td>
-                <td>${model.cfi || 'N/A'}</td>
-                <td>${model.rmsea || 'N/A'}</td>
-                <td>${model.deltaCFI || 'N/A'}</td>
-                <td>${model.deltaRMSEA || 'N/A'}</td>
-                <td><strong>${model.conclusion || 'N/A'}</strong></td>
-              </tr>
-            `;
-          }).join('')}
-        </table>
+        ${buildInvarianceReportBody(results)}
 
-        <h2>Invariance Decision Criteria</h2>
-        <ul>
-          <li>ΔCFI ≤ 0.010 indicates invariance is supported</li>
-          <li>ΔRMSEA ≤ 0.015 indicates invariance is supported</li>
-          <li>CFI ≥ 0.95 indicates good model fit</li>
-          <li>RMSEA ≤ 0.06 indicates good model fit</li>
-        </ul>
-
-        <p style="color: #6b7280; font-size: 14px; margin-top: 20px;">Note: Invariance path diagrams should be exported separately as PNG</p>
+        <p style="color: #6b7280; font-size: 14px; margin-top: 20px;">Note: Invariance path diagrams should be exported separately as PNG from the diagram toolbar.</p>
       </div>
     </body>
     </html>
