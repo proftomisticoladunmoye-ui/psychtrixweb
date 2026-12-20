@@ -1101,6 +1101,90 @@ export function calculateCrossLoadings(
   return { constructNames, rows };
 }
 
+// ---- IPMA: importance-performance map analysis -----------------------------
+/** Invert a small square matrix via Gauss-Jordan elimination. */
+function invertMatrix(A: number[][]): number[][] {
+  const n = A.length;
+  const M = A.map((row, i) => [...row, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]);
+  for (let col = 0; col < n; col++) {
+    let pivot = col;
+    for (let r = col + 1; r < n; r++) if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
+    if (Math.abs(M[pivot][col]) < 1e-12) continue; // singular/near-singular column
+    [M[col], M[pivot]] = [M[pivot], M[col]];
+    const d = M[col][col];
+    for (let j = 0; j < 2 * n; j++) M[col][j] /= d;
+    for (let r = 0; r < n; r++) {
+      if (r === col) continue;
+      const f = M[r][col];
+      for (let j = 0; j < 2 * n; j++) M[r][j] -= f * M[col][j];
+    }
+  }
+  return M.map(row => row.slice(n));
+}
+
+export interface IPMAItem { construct: string; importance: number; performance: number; }
+/**
+ * Importance-Performance Map Analysis (Ringle & Sarstedt, 2016). For a chosen
+ * target construct, importance = the TOTAL effect of each other construct on it
+ * (direct + all indirect, via T = (I−B)^{-1} − I over the direct-effects matrix
+ * B[from][to]); performance = the mean of each construct's latent score rescaled
+ * to 0–100 using observed indicator ranges and outer weights normalised to sum 1.
+ */
+export function calculateIPMA(
+  data: number[][],
+  model: PLSSEMModel,
+  paths: PLSSEMPath[],
+  outerWeights: { [id: string]: number[] },
+  columns: string[],
+  targetId: string,
+): { target: string; items: IPMAItem[]; targetPerformance: number } {
+  const ids = model.constructs.map(c => c.id);
+  const pos: { [id: string]: number } = {};
+  ids.forEach((id, i) => { pos[id] = i; });
+  const k = ids.length;
+
+  // Direct-effects matrix B[from][to].
+  const B = Array.from({ length: k }, () => new Array(k).fill(0));
+  paths.forEach(p => {
+    if (pos[p.from] != null && pos[p.to] != null) B[pos[p.from]][pos[p.to]] = p.coefficient ?? 0;
+  });
+  // Total effects T = (I − B)^{-1} − I.
+  const IminusB = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => (i === j ? 1 : 0) - B[i][j]));
+  const inv = invertMatrix(IminusB);
+  const T = inv.map((row, i) => row.map((v, j) => v - (i === j ? 1 : 0)));
+
+  // Performance (0–100) per construct.
+  const perf: { [id: string]: number } = {};
+  model.constructs.forEach(c => {
+    const w = outerWeights[c.id] || [];
+    const wsum = w.reduce((a, b) => a + b, 0);
+    const wn = w.map(x => (wsum !== 0 ? x / wsum : 0));
+    let p = 0;
+    c.indicators.forEach((ind, j) => {
+      const col = columns.indexOf(ind);
+      if (col === -1) return;
+      const vals = data.map(r => r[col]).filter(v => isFinite(v));
+      if (!vals.length) return;
+      const min = Math.min(...vals), max = Math.max(...vals);
+      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const rescaledMean = max > min ? ((mean - min) / (max - min)) * 100 : 0;
+      p += (wn[j] ?? 0) * rescaledMean;
+    });
+    perf[c.id] = p;
+  });
+
+  const items = model.constructs
+    .filter(c => c.id !== targetId)
+    .map(c => ({ construct: c.name, importance: T[pos[c.id]][pos[targetId]], performance: perf[c.id] }))
+    .filter(it => Math.abs(it.importance) > 1e-9);
+
+  return {
+    target: model.constructs.find(c => c.id === targetId)?.name || targetId,
+    items,
+    targetPerformance: perf[targetId],
+  };
+}
+
 // ---- mediation / indirect effects ------------------------------------------
 
 export interface SpecificIndirect {

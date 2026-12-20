@@ -13,7 +13,7 @@ import {
   calculateVIF, calculateInnerVIF, calculateRSquared, blindfolding, plsPredict,
   computeMediation,
   imputeMissingData, detectVariableTypes, calculateDescriptiveStats,
-  calculateCorrelationMatrix, calculateHTMT, calculateFornellLarcker, calculateCrossLoadings, calculateFSquared,
+  calculateCorrelationMatrix, calculateHTMT, calculateFornellLarcker, calculateCrossLoadings, calculateFSquared, calculateIPMA,
   calculateSRMR, calculateGlobalFit, tTestPValue, calculateStandardError
 } from '../lib/plssemUtils';
 import { exportPLSSEMResults, exportToCSV, exportToJSON } from '../lib/exportUtils';
@@ -69,6 +69,7 @@ export function PLSSEM() {
   const [descriptiveStats, setDescriptiveStats] = useState<any>(null);
   const [correlationMatrix, setCorrelationMatrix] = useState<number[][]>([]);
   const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
+  const [ipmaTarget, setIpmaTarget] = useState('');
   const [selectedIndicators, setSelectedIndicators] = useState<string[]>([]);
   const [variableTypes, setVariableTypes] = useState<any>({});
 
@@ -530,6 +531,21 @@ export function PLSSEM() {
       advanced.mediation = computeMediation(
         model, originalPathMap, bootstrapResults.pathCoefficients, settings.confidenceLevel,
       );
+
+      // IPMA — one map per endogenous (target) construct: importance = total
+      // effect on the target, performance = latent score rescaled to 0–100.
+      const endoIds = [...new Set(model.paths.map(p => p.to))];
+      const ipmaByTarget: { [name: string]: any } = {};
+      const ipmaTargets: string[] = [];
+      endoIds.forEach(tid => {
+        const tName = model.constructs.find(c => c.id === tid)?.name || tid;
+        ipmaTargets.push(tName);
+        ipmaByTarget[tName] = calculateIPMA(
+          numericData, model, originalPaths, plsResults.outerWeights, currentDataset!.columns, tid,
+        );
+      });
+      advanced.ipma = { targets: ipmaTargets, byTarget: ipmaByTarget };
+      if (ipmaTargets.length) setIpmaTarget(ipmaTargets[ipmaTargets.length - 1]);
 
       setMeasurementResults(measurementModel);
       setStructuralResults(structuralModel);
@@ -1665,6 +1681,69 @@ export function PLSSEM() {
             )}
           </div>
         )}
+
+        {advancedResults.ipma && advancedResults.ipma.targets.length > 0 && (() => {
+          const targetName = advancedResults.ipma.byTarget[ipmaTarget] ? ipmaTarget : advancedResults.ipma.targets[advancedResults.ipma.targets.length - 1];
+          const ipma = advancedResults.ipma.byTarget[targetName];
+          const maxImp = Math.max(0.0001, ...ipma.items.map((it: any) => Math.abs(it.importance)));
+          return (
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <h3 className="text-xl font-bold text-gray-900">Importance-Performance Map (IPMA)</h3>
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="text-gray-600">Target:</span>
+                  <select value={targetName} onChange={(e) => setIpmaTarget(e.target.value)}
+                    className="px-3 py-1.5 border border-gray-300 rounded-lg">
+                    {advancedResults.ipma.targets.map((t: string) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+              </div>
+              <p className="text-sm text-gray-600 mb-4">
+                Importance = total effect on <strong>{targetName}</strong>; Performance = construct score rescaled 0–100. Prioritise constructs that are high in importance but low in performance (top-left of the map).
+              </p>
+              {/* Scatter map */}
+              <div className="relative border border-gray-200 rounded-lg bg-gray-50 mb-4" style={{ height: 300 }}>
+                <div className="absolute left-2 top-1/2 -translate-y-1/2 -rotate-90 text-xs text-gray-500 origin-center whitespace-nowrap">Importance (total effect)</div>
+                <div className="absolute bottom-1 left-1/2 -translate-x-1/2 text-xs text-gray-500">Performance (0–100)</div>
+                {/* mean performance reference line */}
+                {(() => {
+                  const meanPerf = ipma.items.reduce((s: number, it: any) => s + it.performance, 0) / Math.max(1, ipma.items.length);
+                  return <div className="absolute top-4 bottom-8 border-l border-dashed border-gray-300" style={{ left: `${8 + (meanPerf / 100) * 84}%` }} title={`Mean performance ${meanPerf.toFixed(1)}`} />;
+                })()}
+                {ipma.items.map((it: any, i: number) => (
+                  <div key={i} className="absolute flex flex-col items-center" style={{
+                    left: `${8 + (Math.max(0, Math.min(100, it.performance)) / 100) * 84}%`,
+                    top: `${12 + (1 - Math.abs(it.importance) / maxImp) * 76}%`,
+                    transform: 'translate(-50%, -50%)',
+                  }}>
+                    <div className="w-3 h-3 rounded-full bg-blue-600 ring-2 ring-white" />
+                    <span className="text-xs text-gray-700 mt-0.5 whitespace-nowrap bg-white/70 px-1 rounded">{it.construct}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b-2 border-gray-200">
+                      <th className="text-left py-2">Construct</th>
+                      <th className="text-right py-2">Importance (total effect)</th>
+                      <th className="text-right py-2">Performance (0–100)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {ipma.items.slice().sort((a: any, b: any) => Math.abs(b.importance) - Math.abs(a.importance)).map((it: any, i: number) => (
+                      <tr key={i} className="border-b hover:bg-gray-50">
+                        <td className="py-2 font-medium">{it.construct}</td>
+                        <td className="text-right py-2">{it.importance.toFixed(3)}</td>
+                        <td className="text-right py-2">{it.performance.toFixed(1)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="bg-gradient-to-r from-blue-50 to-purple-50 rounded-xl p-6 border border-blue-200">
           <h3 className="font-bold text-gray-900 mb-2 flex items-center gap-2">
