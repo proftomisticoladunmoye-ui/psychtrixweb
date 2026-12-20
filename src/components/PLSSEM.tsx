@@ -13,7 +13,7 @@ import {
   calculateVIF, calculateInnerVIF, calculateRSquared, blindfolding, plsPredict,
   computeMediation,
   imputeMissingData, detectVariableTypes, calculateDescriptiveStats,
-  calculateCorrelationMatrix, calculateHTMT, calculateFornellLarcker, calculateFSquared,
+  calculateCorrelationMatrix, calculateHTMT, calculateFornellLarcker, calculateCrossLoadings, calculateFSquared,
   calculateSRMR, calculateGlobalFit, tTestPValue, calculateStandardError
 } from '../lib/plssemUtils';
 import { exportPLSSEMResults, exportToCSV, exportToJSON } from '../lib/exportUtils';
@@ -376,9 +376,11 @@ export function PLSSEM() {
 
       const htmt = calculateHTMT(numericData, model.constructs, currentDataset!.columns);
       const fornellLarcker = calculateFornellLarcker(plsResults.latentScores, aveValues, model.constructs);
+      const crossLoadings = calculateCrossLoadings(numericData, model, plsResults.latentScores, currentDataset!.columns);
 
       measurementModel.discriminantValidity.htmt = htmt;
       measurementModel.discriminantValidity.fornellLarcker = fornellLarcker;
+      measurementModel.discriminantValidity.crossLoadings = crossLoadings;
 
       // Original-sample path coefficients (SmartPLS convention: report the
       // full-sample estimate; the bootstrap supplies only SE / t / p / CI)
@@ -1244,6 +1246,50 @@ export function PLSSEM() {
                 <strong>Criterion:</strong> HTMT values should be &lt; 0.85 (conservative) or &lt; 0.90 (liberal)
               </p>
             </div>
+
+            {measurementResults.discriminantValidity.crossLoadings && (
+              <div className="bg-white rounded-xl border border-gray-200 p-6">
+                <h3 className="text-xl font-bold text-gray-900 mb-4">Cross-Loadings</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b-2 border-gray-200">
+                        <th className="text-left py-2 pr-4">Indicator</th>
+                        {measurementResults.discriminantValidity.crossLoadings.constructNames.map((name: string) => (
+                          <th key={name} className="text-center py-2 px-2">{name}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {measurementResults.discriminantValidity.crossLoadings.rows.map((row: any, i: number) => {
+                        let maxIdx = 0, maxAbs = -1;
+                        row.loadings.forEach((v: number, k: number) => { if (Math.abs(v) > maxAbs) { maxAbs = Math.abs(v); maxIdx = k; } });
+                        return (
+                          <tr key={i} className="border-b hover:bg-gray-50">
+                            <td className="py-2 pr-4 font-medium whitespace-nowrap">
+                              {row.satisfied
+                                ? <span className="text-green-600 mr-1">✓</span>
+                                : <span className="text-red-600 mr-1" title="Loads higher on another construct">⚠</span>}
+                              {row.indicator}
+                            </td>
+                            {row.loadings.map((val: number, j: number) => (
+                              <td key={j} className={`text-center py-2 px-2 ${
+                                j === maxIdx ? 'bg-blue-50 font-bold text-blue-800' : 'text-gray-600'
+                              }`}>
+                                {val.toFixed(3)}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-sm text-gray-600 mt-4">
+                  <strong>Criterion (Chin, 1998):</strong> each indicator should load highest (bold) on its own construct. A ⚠ marks an indicator that loads higher on another construct — a discriminant-validity concern.
+                </p>
+              </div>
+            )}
           </>
         )}
       </div>

@@ -307,11 +307,11 @@ export function runPLSAlgorithm(
         const corr = pearsonCorrelation(latentScores[construct.id], latentScores[connectedId]);
         if (weightingScheme === 'centroid') {
           innerWeightMap[connectedId] = Math.sign(corr);
-        } else if (weightingScheme === 'factorial') {
-          innerWeightMap[connectedId] = corr;
         } else {
-          // Path weighting — successor: sign of correlation (Lohmöller 1989)
-          innerWeightMap[connectedId] = Math.sign(corr);
+          // Factorial and path schemes both weight a SUCCESSOR by the bivariate
+          // correlation (Lohmöller 1989: predecessors get regression weights,
+          // successors get correlations). Only the centroid scheme uses the sign.
+          innerWeightMap[connectedId] = corr;
         }
       });
 
@@ -1056,6 +1056,49 @@ export function calculateFSquared(
   });
 
   return fSquared;
+}
+
+// ---- cross-loadings (discriminant validity) --------------------------------
+/**
+ * Cross-loadings: the correlation of every indicator with every construct's
+ * latent score. For discriminant validity (Chin 1998) each indicator should
+ * load highest (in absolute value) on the construct it belongs to.
+ */
+export interface CrossLoadingRow {
+  indicator: string;
+  ownConstruct: string;
+  loadings: number[];   // one per construct, aligned with constructNames
+  satisfied: boolean;   // |loading| on own construct is the largest
+}
+export function calculateCrossLoadings(
+  data: number[][],
+  model: PLSSEMModel,
+  latentScores: { [id: string]: number[] },
+  columns: string[]
+): { constructNames: string[]; rows: CrossLoadingRow[] } {
+  const std = standardize(data);
+  const constructIds = model.constructs.map(c => c.id);
+  const constructNames = model.constructs.map(c => c.name);
+  const rows: CrossLoadingRow[] = [];
+
+  model.constructs.forEach(c => {
+    const ownIndex = constructIds.indexOf(c.id);
+    c.indicators.forEach(ind => {
+      const colIdx = columns.indexOf(ind);
+      if (colIdx === -1) return;
+      const col = std.map(r => r[colIdx]);
+      const loadings = constructIds.map(cid => {
+        const ls = latentScores[cid];
+        return ls ? pearsonCorrelation(col, ls) : 0;
+      });
+      // Highest absolute loading should be on the indicator's own construct.
+      let maxIdx = 0, maxAbs = -1;
+      loadings.forEach((v, i) => { if (Math.abs(v) > maxAbs) { maxAbs = Math.abs(v); maxIdx = i; } });
+      rows.push({ indicator: ind, ownConstruct: c.name, loadings, satisfied: maxIdx === ownIndex });
+    });
+  });
+
+  return { constructNames, rows };
 }
 
 // ---- mediation / indirect effects ------------------------------------------
