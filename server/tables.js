@@ -1,6 +1,6 @@
-// Generic per-table CRUD with explicit ownership rules — the replacement for
-// Supabase's row-level security. Only whitelisted tables are reachable, and
-// every query on an owned table is forced through its owner column.
+// Generic per-table CRUD against Neon Postgres with explicit ownership rules —
+// the app's row-level authorization layer. Only whitelisted tables are
+// reachable, and every query on an owned table is forced through its owner column.
 //
 // Owner columns mirror the foreign keys in the Neon schema (every owned table
 // references users(id) via user_id). Child tables without a user_id column are
@@ -115,6 +115,31 @@ function scopeClause(scope, idx) {
   return `"${assertIdent(chain[0].key)}" IN (${sub})`;
 }
 
+// Guard for INSERTs into child (owner:null) tables: verify the parent id the
+// client supplied resolves up the scope chain to a row owned by this user.
+// Reads (selectRows) are already scoped, but without this an authenticated
+// user could INSERT child rows under someone else's parent — they couldn't
+// read them back, but could pollute another user's project. Consumes two bind
+// params: $1 = the supplied parent id, $2 = the user id.
+async function assertParentOwned(scope, row, user) {
+  const chain = scope.chain;
+  const childKey = assertIdent(chain[0].key);
+  const parentId = row[childKey];
+  if (parentId === undefined || parentId === null || parentId === '') {
+    throw Object.assign(new Error(`Missing ${childKey}`), { status: 400 });
+  }
+  const owner = assertIdent(scope.owner);
+  // Set of chain[0].table ids reachable to a root row owned by the user.
+  let sub = `SELECT "id" FROM "${assertIdent(chain[chain.length - 1].table)}" WHERE "${owner}" = $2`;
+  for (let k = chain.length - 1; k >= 1; k--) {
+    sub = `SELECT "id" FROM "${assertIdent(chain[k - 1].table)}" WHERE "${assertIdent(chain[k].key)}" IN (${sub})`;
+  }
+  const { rows } = await query(`SELECT 1 WHERE $1 IN (${sub}) LIMIT 1`, [parentId, user.id]);
+  if (!rows.length) {
+    throw Object.assign(new Error('Parent record not found or not owned by you'), { status: 403 });
+  }
+}
+
 export async function selectRows(table, user, params) {
   const cfg = tableConfig(table);
   const { clauses, values, nextIndex } = buildFilters(params.filters ?? {});
@@ -177,6 +202,11 @@ export async function insertRows(table, user, rows, { upsert = false } = {}) {
   if (!list.length) return [];
   const inserted = [];
   for (const row of list) {
+    // Child tables (owner:null) inherit ownership from a parent row. Unless the
+    // table is explicitly publicInsert (e.g. survey responses), verify the
+    // supplied parent belongs to this user before writing the child row.
+    if (cfg.scope && !cfg.publicInsert) await assertParentOwned(cfg.scope, row, user);
+
     const data = { ...row };
     if (cfg.owner && user) data[cfg.owner] = user.id; // ownership is never client-controlled
     const cols = Object.keys(data).map(assertIdent);
