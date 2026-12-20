@@ -274,9 +274,16 @@ export function EnhancedConstructValidity({
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Select Items ({selectedItems.length} selected)
                 </label>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 max-h-60 overflow-y-auto p-4 border border-gray-200 rounded-lg bg-gray-50">
+                <div
+                  className="grid gap-2 max-h-60 overflow-y-auto p-4 border border-gray-200 rounded-lg bg-gray-50"
+                  style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}
+                >
                   {currentDataset.columns.map((col) => (
-                    <label key={col} className="flex items-center gap-2 cursor-pointer p-2 hover:bg-white rounded transition">
+                    <label
+                      key={col}
+                      title={col}
+                      className="flex items-start gap-2 min-w-0 cursor-pointer p-2 hover:bg-white rounded transition"
+                    >
                       <input
                         type="checkbox"
                         checked={selectedItems.includes(col)}
@@ -287,9 +294,9 @@ export function EnhancedConstructValidity({
                             setSelectedItems(selectedItems.filter((item) => item !== col));
                           }
                         }}
-                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        className="mt-0.5 flex-shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                       />
-                      <span className="text-sm text-gray-700">{col}</span>
+                      <span className="text-sm text-gray-700 min-w-0 break-words leading-snug">{col}</span>
                     </label>
                   ))}
                 </div>

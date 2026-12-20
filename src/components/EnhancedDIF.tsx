@@ -133,9 +133,9 @@ export function EnhancedDIF({ datasets, selectedDataset, onDatasetChange }: Prop
             </div>
             <div className="max-h-52 overflow-auto border border-gray-200 rounded-lg divide-y divide-gray-100">
               {columns.filter((c) => c !== groupVariable).map((c) => (
-                <label key={c} className="flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-50 cursor-pointer">
-                  <input type="checkbox" checked={items.includes(c)} onChange={() => toggleItem(c)} className="rounded" />
-                  <span className="text-gray-800">{c}</span>
+                <label key={c} title={c} className="flex items-start gap-2 px-3 py-1.5 text-sm hover:bg-gray-50 cursor-pointer">
+                  <input type="checkbox" checked={items.includes(c)} onChange={() => toggleItem(c)} className="mt-0.5 flex-shrink-0 rounded" />
+                  <span className="text-gray-800 min-w-0 break-words leading-snug">{c}</span>
                 </label>
               ))}
             </div>
