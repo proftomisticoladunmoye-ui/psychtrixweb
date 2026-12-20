@@ -137,6 +137,9 @@ export function EnhancedIRTAnalysis() {
 
   const iccChartRef = useRef<ChartJS<'line'>>(null);
   const tifChartRef = useRef<ChartJS<'line'>>(null);
+  const combinedIccRef = useRef<ChartJS<'line'>>(null);
+  const iifChartRef = useRef<ChartJS<'line'>>(null);
+  const tccChartRef = useRef<ChartJS<'line'>>(null);
 
   const currentDataset = datasets.find(d => d.id === selectedDataset);
   const availableColumns = currentDataset?.columns || [];
@@ -512,6 +515,150 @@ export function EnhancedIRTAnalysis() {
     </div>
   );
 
+  // ── Standard IRT diagnostic visualisations (dichotomous models) ────────────
+  const renderIrtDiagnostics = () => {
+    if (!results || !Array.isArray(results.icc) || results.icc.length === 0) return null;
+    const theta: number[] = results.tif.abilityLevels;
+    const labels = theta.map((a) => a.toFixed(1));
+    const palette = (i: number, n: number) => `hsl(${Math.round((i * 360) / Math.max(1, n))}, 70%, 50%)`;
+
+    // Combined ICC — every item's P(correct | θ) on one plot.
+    const combinedDatasets = results.icc.map((it: any, i: number) => ({
+      label: it.item,
+      data: it.probabilities,
+      borderColor: palette(i, results.icc.length),
+      backgroundColor: 'transparent',
+      tension: 0.4,
+      pointRadius: 0,
+      borderWidth: 1.5,
+    }));
+
+    // Item Information Functions — I_i(θ)=P'(θ)²/[P(θ)(1-P(θ))], general 4PL form.
+    const iifDatasets = results.itemParameters.map((p: any, i: number) => {
+      const a = p.discrimination, b = p.difficulty, c = p.guessing ?? 0, d = p.slipping ?? 1;
+      const info = theta.map((th) => {
+        const pl = 1 / (1 + Math.exp(-a * (th - b)));
+        const P = c + (d - c) * pl;
+        const Pp = (d - c) * a * pl * (1 - pl);
+        return P > 0 && P < 1 ? (Pp * Pp) / (P * (1 - P)) : 0;
+      });
+      return {
+        label: p.item,
+        data: info,
+        borderColor: palette(i, results.itemParameters.length),
+        backgroundColor: 'transparent',
+        tension: 0.4,
+        pointRadius: 0,
+        borderWidth: 1.5,
+      };
+    });
+
+    // Test Characteristic Curve — expected number-correct = Σ P_i(θ).
+    const tcc = theta.map((_: number, t: number) =>
+      results.icc.reduce((s: number, it: any) => s + (it.probabilities[t] ?? 0), 0));
+    const maxScore = results.icc.length;
+
+    // Wright / item–person map data.
+    const abilities: number[] = (results.personAbilities || []).map((p: any) => p.ability).filter((v: number) => isFinite(v));
+    const difficulties = results.itemParameters.map((p: any) => ({ item: p.item as string, b: p.difficulty as number }));
+    const allVals = [...abilities, ...difficulties.map((d: { b: number }) => d.b)];
+    const lo = allVals.length ? Math.floor(Math.min(...allVals)) : -4;
+    const hi = allVals.length ? Math.ceil(Math.max(...allVals)) : 4;
+    const nBins = 16;
+    const binSize = (hi - lo) / nBins || 1;
+    const bins = Array.from({ length: nBins }, (_, k) => {
+      const top = hi - k * binSize;
+      const bot = top - binSize;
+      const persons = abilities.filter((v) => v > bot && v <= top).length;
+      const items = difficulties.filter((d: any) => d.b > bot && d.b <= top).map((d: any) => d.item);
+      return { top, bot, persons, items };
+    });
+    const maxPersons = Math.max(1, ...bins.map((x) => x.persons));
+
+    return (
+      <>
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 className="text-lg font-semibold">Combined Item Characteristic Curves</h3>
+            <button onClick={() => exportChartAsImage(combinedIccRef, `IRT_${results.model || model}_CombinedICC`)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm">
+              <FileImage className="w-4 h-4" /> PNG
+            </button>
+          </div>
+          <Line ref={combinedIccRef}
+            data={{ labels, datasets: combinedDatasets }}
+            options={{
+              responsive: true,
+              plugins: { legend: { display: results.icc.length <= 12, position: 'bottom' as const }, title: { display: true, text: 'All items — P(correct | θ)' } },
+              scales: { x: { title: { display: true, text: 'Ability (θ)' } }, y: { title: { display: true, text: 'Probability' }, min: 0, max: 1 } },
+            }} />
+          <p className="text-xs text-gray-500 mt-2">Well-targeted tests spread the curves' midpoints across the ability range so every θ is measured by some item.</p>
+        </div>
+
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 className="text-lg font-semibold">Item Information Functions (IIF)</h3>
+            <button onClick={() => exportChartAsImage(iifChartRef, `IRT_${results.model || model}_IIF`)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm">
+              <FileImage className="w-4 h-4" /> PNG
+            </button>
+          </div>
+          <Line ref={iifChartRef}
+            data={{ labels, datasets: iifDatasets }}
+            options={{
+              responsive: true,
+              plugins: { legend: { display: results.itemParameters.length <= 12, position: 'bottom' as const }, title: { display: true, text: 'Information contributed by each item' } },
+              scales: { x: { title: { display: true, text: 'Ability (θ)' } }, y: { title: { display: true, text: 'Information' }, min: 0 } },
+            }} />
+          <p className="text-xs text-gray-500 mt-2">Each item measures most precisely where its curve peaks (near its difficulty); the peak height scales with discrimination².</p>
+        </div>
+
+        <div className="bg-white rounded-lg shadow p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 className="text-lg font-semibold">Test Characteristic Curve (TCC)</h3>
+            <button onClick={() => exportChartAsImage(tccChartRef, `IRT_${results.model || model}_TCC`)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm">
+              <FileImage className="w-4 h-4" /> PNG
+            </button>
+          </div>
+          <Line ref={tccChartRef}
+            data={{ labels, datasets: [{ label: 'Expected number-correct', data: tcc, borderColor: 'rgb(16, 185, 129)', backgroundColor: 'rgba(16, 185, 129, 0.1)', tension: 0.4, pointRadius: 0, fill: true }] }}
+            options={{
+              responsive: true,
+              plugins: { legend: { display: true, position: 'bottom' as const }, title: { display: true, text: 'Expected total score across ability' } },
+              scales: { x: { title: { display: true, text: 'Ability (θ)' } }, y: { title: { display: true, text: 'Expected score' }, min: 0, max: maxScore } },
+            }} />
+          <p className="text-xs text-gray-500 mt-2">Maps each ability level to the expected raw score (0–{maxScore}) — useful for raw-to-θ score conversion.</p>
+        </div>
+
+        <div className="bg-white rounded-lg shadow p-6">
+          <h3 className="text-lg font-semibold mb-1">Item–Person (Wright) Map</h3>
+          <p className="text-xs text-gray-500 mb-4">Persons (left) and item difficulties (right) share one ability (θ) scale. A well-matched test aligns the person distribution with the spread of item difficulties.</p>
+          <div className="space-y-0.5">
+            <div className="flex items-center text-xs font-medium text-gray-500">
+              <div className="w-1/2 text-right pr-2">Persons (ability θ)</div>
+              <div className="w-12 text-center">θ</div>
+              <div className="flex-1 pl-2">Items (difficulty b)</div>
+            </div>
+            {bins.map((bin, k) => (
+              <div key={k} className="flex items-center">
+                <div className="w-1/2 flex justify-end pr-2">
+                  <div className="bg-blue-500 h-3 rounded-l" style={{ width: `${(bin.persons / maxPersons) * 100}%` }} title={`${bin.persons} persons`} />
+                </div>
+                <div className="w-12 text-center text-xs text-gray-600 border-x border-gray-200">{bin.top.toFixed(1)}</div>
+                <div className="flex-1 pl-2 flex flex-wrap gap-1">
+                  {bin.items.map((it: string, j: number) => (
+                    <span key={j} title={it} className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded max-w-[120px] truncate">{it}</span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </>
+    );
+  };
+
   const renderCalibrationTab = () => (
     <div className="space-y-6">
       <div className="bg-white rounded-lg shadow p-6">
@@ -563,7 +710,13 @@ export function EnhancedIRTAnalysis() {
                 For ordered-category (Likert/rating) items. Estimated locally via marginal maximum
                 likelihood (Bock–Aitkin EM) with EAP scoring — the R backend is not used.
               </p>
-            ) : useRBackend && (model === '1PL' || model === '4PL') && (
+            ) : model === '4PL' ? (
+              <p className="text-xs text-amber-600 mt-1">
+                4PL adds an upper asymptote (slipping). Difficulty (b) and θ estimate well, but the
+                asymptotes (c, d) are only weakly identified — use large samples (ideally N &gt; 2000)
+                and interpret a, c and d cautiously. For most tests 2PL or 3PL is recommended.
+              </p>
+            ) : useRBackend && model === '1PL' && (
               <p className="text-xs text-amber-600 mt-1">
                 R backend supports 2PL and 3PL models. Select 2PL or 3PL for R analysis.
               </p>
@@ -862,32 +1015,49 @@ export function EnhancedIRTAnalysis() {
           )}
 
           <div className="bg-white rounded-lg shadow p-6">
-            <h3 className="text-lg font-semibold mb-4">Test Information Function</h3>
+            <h3 className="text-lg font-semibold mb-4">Test Information Function &amp; Standard Error</h3>
             <Line
               ref={tifChartRef}
               data={{
                 labels: results.tif.abilityLevels.map((a: number) => a.toFixed(1)),
-                datasets: [{
-                  label: 'Test Information',
-                  data: results.tif.information,
-                  borderColor: 'rgb(59, 130, 246)',
-                  backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                  tension: 0.4
-                }]
+                datasets: [
+                  {
+                    label: 'Test Information',
+                    data: results.tif.information,
+                    borderColor: 'rgb(59, 130, 246)',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    tension: 0.4,
+                    pointRadius: 0,
+                    yAxisID: 'y',
+                  },
+                  ...(Array.isArray(results.tif.se) ? [{
+                    label: 'Standard Error (SE)',
+                    data: results.tif.se,
+                    borderColor: 'rgb(220, 38, 38)',
+                    backgroundColor: 'transparent',
+                    borderDash: [6, 4],
+                    tension: 0.4,
+                    pointRadius: 0,
+                    yAxisID: 'y1',
+                  }] : []),
+                ]
               }}
               options={{
                 responsive: true,
                 plugins: {
-                  legend: { display: true },
-                  title: { display: true, text: 'Test Information Function' }
+                  legend: { display: true, position: 'bottom' as const },
+                  title: { display: true, text: 'Test Information Function & Conditional SE' }
                 },
                 scales: {
                   x: { title: { display: true, text: 'Ability (θ)' } },
-                  y: { title: { display: true, text: 'Information' } }
+                  y: { type: 'linear' as const, position: 'left' as const, title: { display: true, text: 'Information' } },
+                  y1: { type: 'linear' as const, position: 'right' as const, title: { display: true, text: 'Standard Error' }, grid: { drawOnChartArea: false } },
                 }
               }}
             />
           </div>
+
+          {renderIrtDiagnostics()}
 
           <ExportBar />
         </div>
@@ -1241,15 +1411,15 @@ export function EnhancedIRTAnalysis() {
   );
 
   return (
-    <div className="p-6 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto">
       <div className="mb-6">
-        <h2 className="text-3xl font-bold mb-2">Enhanced IRT Analysis</h2>
-        <p className="text-gray-600">
-          Advanced Item Response Theory with 4PL model, test equating, linking, and DIF analysis
+        <h2 className="text-2xl sm:text-3xl font-bold mb-2">Enhanced IRT Analysis</h2>
+        <p className="text-sm sm:text-base text-gray-600">
+          Advanced Item Response Theory (1PL–4PL, GRM, GPCM) with test equating, linking, and DIF analysis
         </p>
       </div>
 
-      <div className="flex gap-2 mb-6 border-b border-gray-200">
+      <div className="flex gap-2 mb-6 border-b border-gray-200 overflow-x-auto">
         {[
           { id: 'calibration', label: 'IRT Calibration', icon: TrendingUp },
           { id: 'equating', label: 'Test Equating', icon: GitCompare },
@@ -1259,13 +1429,13 @@ export function EnhancedIRTAnalysis() {
           <button
             key={id}
             onClick={() => setActiveTab(id as AnalysisTab)}
-            className={`px-4 py-2 font-medium flex items-center gap-2 border-b-2 transition-colors ${
+            className={`px-3 sm:px-4 py-2 font-medium flex items-center gap-2 border-b-2 whitespace-nowrap flex-shrink-0 transition-colors ${
               activeTab === id
                 ? 'border-blue-600 text-blue-600'
                 : 'border-transparent text-gray-600 hover:text-gray-900'
             }`}
           >
-            <Icon className="w-4 h-4" />
+            <Icon className="w-4 h-4 flex-shrink-0" />
             {label}
           </button>
         ))}
