@@ -256,6 +256,36 @@ export function PLSSEM() {
     setModelEdited(true);
   };
 
+  // Run the resampling bootstrap in a Web Worker, reporting progress. Rejects
+  // if the worker can't be created or errors, so the caller can fall back inline.
+  const runBootstrapInWorker = (numericData: number[][], columns: string[]): Promise<any> =>
+    new Promise((resolve, reject) => {
+      let worker: Worker;
+      try {
+        worker = new Worker(new URL('../workers/plssemWorker.ts', import.meta.url), { type: 'module' });
+      } catch (e) {
+        reject(e);
+        return;
+      }
+      worker.onmessage = (e: MessageEvent) => {
+        const msg = e.data;
+        if (msg.type === 'progress') {
+          setBootProgress(Math.round((msg.done / msg.total) * 100));
+        } else if (msg.type === 'result') {
+          worker.terminate();
+          resolve(msg.result);
+        } else if (msg.type === 'error') {
+          worker.terminate();
+          reject(new Error(msg.message));
+        }
+      };
+      worker.onerror = (err) => { worker.terminate(); reject(new Error(err.message || 'Worker error')); };
+      worker.postMessage({
+        data: numericData, model, settings,
+        numSamples: settings.bootstrapSamples, columns,
+      });
+    });
+
   const runAnalysis = async () => {
     if (!selectedDataset || model.constructs.length < 2) {
       setError('Please select a dataset and define at least 2 constructs');
@@ -280,10 +310,19 @@ export function PLSSEM() {
         throw new Error(`Algorithm did not converge after ${plsResults.iterations} iterations`);
       }
 
-      const bootstrapResults = await bootstrap(
-        numericData, model, settings, settings.bootstrapSamples, currentDataset!.columns,
-        (done, total) => setBootProgress(Math.round((done / total) * 100)),
-      );
+      // Bootstrap (default 5000 resamples) runs in a Web Worker so the page
+      // stays fully responsive; fall back to the inline version if a worker
+      // can't be created (older browser / blocked worker).
+      let bootstrapResults;
+      try {
+        bootstrapResults = await runBootstrapInWorker(numericData, currentDataset!.columns);
+      } catch (werr: any) {
+        console.warn('PLS-SEM bootstrap worker unavailable, running inline:', werr?.message || werr);
+        bootstrapResults = await bootstrap(
+          numericData, model, settings, settings.bootstrapSamples, currentDataset!.columns,
+          (done, total) => setBootProgress(Math.round((done / total) * 100)),
+        );
+      }
 
       const measurementModel: any = {
         reflective: {},
