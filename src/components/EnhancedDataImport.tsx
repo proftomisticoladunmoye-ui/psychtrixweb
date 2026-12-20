@@ -398,11 +398,21 @@ export function EnhancedDataImport() {
   const handleReverseCode = () => {
     if (!viewingDataset) return;
 
-    const reversed = viewingDataset.data.map(row => {
+    // Operate on the current working data (previously-applied cleaning steps),
+    // not always the original, so reverse-coding composes with missing-value
+    // removal instead of silently discarding it.
+    const base = cleanedData || viewingDataset.data;
+
+    // Warn if any response exceeds the stated maximum — that produces an
+    // out-of-range (often negative) reversed code and usually means the Max
+    // Value is set wrong for this scale.
+    let outOfRange = 0;
+    const reversed = base.map(row => {
       const newRow = { ...row };
       reverseCodeColumns.forEach(col => {
         const val = Number(row[col]);
-        if (!isNaN(val)) {
+        if (row[col] !== null && row[col] !== '' && row[col] !== undefined && !isNaN(val)) {
+          if (val > maxValue || val < 0) outOfRange++;
           newRow[col] = maxValue + 1 - val;
         }
       });
@@ -410,18 +420,25 @@ export function EnhancedDataImport() {
     });
 
     setCleanedData(reversed);
-    setSuccess(`Reverse coded ${reverseCodeColumns.length} columns`);
+    if (outOfRange > 0) {
+      setError(`Reverse coded ${reverseCodeColumns.length} column(s), but ${outOfRange} value(s) exceeded the Max Value of ${maxValue} and produced out-of-range codes. Check that Max Value matches your scale's highest point.`);
+    } else {
+      setSuccess(`Reverse coded ${reverseCodeColumns.length} column(s) using Max Value ${maxValue}`);
+    }
   };
 
   const handleRemoveMissing = () => {
     if (!viewingDataset) return;
 
-    const cleaned = viewingDataset.data.filter(row =>
+    // Chain on the current working data so earlier steps (e.g. reverse coding)
+    // are preserved.
+    const base = cleanedData || viewingDataset.data;
+    const cleaned = base.filter(row =>
       viewingDataset.columns.every(col => row[col] !== null && row[col] !== '' && row[col] !== undefined)
     );
 
     setCleanedData(cleaned);
-    setSuccess(`Removed ${viewingDataset.data.length - cleaned.length} rows with missing values`);
+    setSuccess(`Removed ${base.length - cleaned.length} row(s) with missing values`);
   };
 
   // ── Missing-data handling ──────────────────────────────────────────────────
@@ -656,6 +673,11 @@ export function EnhancedDataImport() {
 
   if (dataView === 'spreadsheet' && viewingDataset) {
     const displayData = cleanedData || viewingDataset.data;
+    // Only numeric columns are eligible for reverse coding — offering ID/text
+    // columns invites accidental (and silently ignored) recoding.
+    const numericColumns = viewingDataset.columns.filter(
+      (col) => detectColumnType(viewingDataset.data, col) === 'numeric'
+    );
 
     return (
       <div className="space-y-6">
@@ -953,25 +975,29 @@ export function EnhancedDataImport() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 mb-4">
-            {viewingDataset.columns.map(col => (
-              <label key={col} className="flex items-center gap-2 cursor-pointer p-2 border rounded hover:bg-gray-50">
-                <input
-                  type="checkbox"
-                  checked={reverseCodeColumns.includes(col)}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      setReverseCodeColumns([...reverseCodeColumns, col]);
-                    } else {
-                      setReverseCodeColumns(reverseCodeColumns.filter(c => c !== col));
-                    }
-                  }}
-                  className="rounded border-gray-300"
-                />
-                <span className="text-sm text-gray-700 truncate">{col}</span>
-              </label>
-            ))}
-          </div>
+          {numericColumns.length === 0 ? (
+            <p className="text-sm text-gray-500 mb-4">No numeric columns available to reverse code.</p>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 mb-4">
+              {numericColumns.map(col => (
+                <label key={col} className="flex items-center gap-2 cursor-pointer p-2 border rounded hover:bg-gray-50">
+                  <input
+                    type="checkbox"
+                    checked={reverseCodeColumns.includes(col)}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setReverseCodeColumns([...reverseCodeColumns, col]);
+                      } else {
+                        setReverseCodeColumns(reverseCodeColumns.filter(c => c !== col));
+                      }
+                    }}
+                    className="rounded border-gray-300"
+                  />
+                  <span className="text-sm text-gray-700 truncate">{col}</span>
+                </label>
+              ))}
+            </div>
+          )}
 
           <button
             onClick={handleReverseCode}

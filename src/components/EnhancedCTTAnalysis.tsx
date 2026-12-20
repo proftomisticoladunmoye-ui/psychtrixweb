@@ -122,17 +122,52 @@ export function EnhancedCTTAnalysis() {
       const dataset = datasets.find((d) => d.id === selectedDataset);
       if (!dataset) throw new Error('Dataset not found');
 
-      const itemData = dataset.data.map((row: any) =>
-        selectedItems.map((item) => parseFloat(row[item]) || 0)
+      // Parse each response: blanks and non-numeric values become NaN (NOT 0) so
+      // they are handled by listwise deletion rather than silently scored as zero,
+      // which would bias alpha, item-rest correlations and every derived metric.
+      const parseCell = (v: any): number => {
+        if (v === null || v === undefined) return NaN;
+        if (typeof v === 'string' && v.trim() === '') return NaN;
+        const num = Number(v);
+        return isFinite(num) ? num : NaN;
+      };
+
+      const rawMatrix = dataset.data.map((row: any) =>
+        selectedItems.map((item) => parseCell(row[item]))
       );
 
-      const validData = itemData.filter(row => row.every(val => !isNaN(val) && isFinite(val)));
+      // Guard against selecting a column that holds no numeric data at all (e.g. an
+      // ID, name or text field) — tell the user exactly which items to deselect
+      // instead of silently returning a scale of zeros or "insufficient data".
+      const nonNumericItems = selectedItems.filter((_, j) => rawMatrix.every(r => isNaN(r[j])));
+      if (nonNumericItems.length > 0) {
+        throw new Error(
+          `These selected items are not numeric and cannot be analysed: ${nonNumericItems.join(', ')}. ` +
+          `Deselect them (or recode their responses as numbers) and run the analysis again.`
+        );
+      }
+
+      // Listwise deletion: Cronbach's alpha and the item statistics require complete
+      // cases, so drop any respondent missing a response on a selected item.
+      const totalRows = rawMatrix.length;
+      const validData = rawMatrix.filter(row => row.every(val => !isNaN(val) && isFinite(val)));
+      const excludedRows = totalRows - validData.length;
 
       if (validData.length < 2) {
-        throw new Error('Insufficient valid data for analysis');
+        throw new Error(
+          'Not enough complete cases for analysis. After removing respondents with missing or ' +
+          'non-numeric responses on the selected items, fewer than 2 remain. Handle missing data ' +
+          'in Data Import (impute or remove missing values), or choose items with more complete responses.'
+        );
       }
 
       const sampleSizeWarnings: string[] = [];
+      if (excludedRows > 0) {
+        sampleSizeWarnings.push(
+          `${excludedRows} of ${totalRows} respondent(s) were excluded by listwise deletion ` +
+          `(missing or non-numeric responses on the selected items). Analysis is based on ${validData.length} complete cases.`
+        );
+      }
       if (validData.length < 30) {
         sampleSizeWarnings.push('Sample size is small (n < 30). Results may be unstable.');
       }
