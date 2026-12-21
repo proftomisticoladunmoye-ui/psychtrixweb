@@ -1836,7 +1836,9 @@ export function PLSSEM() {
                         <tbody>
                           {mgaResults.mga.map((m: any, i: number) => (
                             <tr key={i} className={`border-b ${m.pValue < 0.05 ? 'bg-amber-50' : ''}`}>
-                              <td className="py-2 font-medium">{m.from} → {m.to}</td>
+                              <td className="py-2 font-medium">
+                                {(model.constructs.find(c => c.id === m.from)?.name || m.from)} → {(model.constructs.find(c => c.id === m.to)?.name || m.to)}
+                              </td>
                               <td className="text-right py-2">{m.coefGroup1.toFixed(3)}</td>
                               <td className="text-right py-2">{m.coefGroup2.toFixed(3)}</td>
                               <td className="text-right py-2">{m.diff.toFixed(3)}</td>

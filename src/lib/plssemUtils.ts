@@ -2011,10 +2011,33 @@ export function imputeMissingData(
     return [];
   }
 
+  // Identify numeric columns. A purely categorical column (group label, ID,
+  // free text) must NOT count as "missing" — otherwise listwise deletion drops
+  // every row in any dataset that carries such a column (e.g. the grouping
+  // variable required for multi-group analysis). A column counts as numeric
+  // only if at least half of its non-empty values parse as finite numbers.
+  const colCount = data[0].length;
+  const isNumericCol: boolean[] = [];
+  for (let j = 0; j < colCount; j++) {
+    let numeric = 0, nonEmpty = 0;
+    for (const row of data) {
+      if (!Array.isArray(row) || row.length <= j) continue;
+      const v = row[j];
+      if (v === null || v === undefined || v === '') continue;
+      nonEmpty++;
+      if (isFinite(Number(v))) numeric++;
+    }
+    isNumericCol[j] = nonEmpty > 0 && numeric >= nonEmpty * 0.5;
+  }
+
   if (method === 'listwise') {
+    const isMissingNumeric = (val: any) => val === null || val === undefined || val === '' || !isFinite(Number(val));
     const filtered = data
-      .filter(row => Array.isArray(row) && row.every(val => val !== null && val !== undefined && !isNaN(Number(val))))
-      .map(row => row.map(val => Number(val)));
+      // Drop a row only when a NUMERIC cell is missing; categorical columns are ignored.
+      .filter(row => Array.isArray(row) && row.every((val, j) => !isNumericCol[j] || !isMissingNumeric(val)))
+      // Return a numeric matrix: numeric cells as numbers, categorical cells as a
+      // 0 placeholder (analyses read indicator columns by name, never these).
+      .map(row => row.map((val, j) => (isNumericCol[j] ? Number(val) : 0)));
 
     if (filtered.length === 0) {
       console.warn('imputeMissingData: No complete cases found in listwise deletion');
