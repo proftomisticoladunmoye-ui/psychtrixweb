@@ -1185,6 +1185,193 @@ export function calculateIPMA(
   };
 }
 
+// ---- Multi-Group Analysis (MGA) + MICOM ------------------------------------
+export interface MGAPathResult {
+  path: string; from: string; to: string;
+  coefGroup1: number; coefGroup2: number; diff: number; pValue: number;
+}
+export interface MICOMResult {
+  construct: string;
+  c: number; cQuantile5: number; compositionalInvariance: boolean;
+  meanDiff: number; meanCI: [number, number]; meanEqual: boolean;
+  logVarRatio: number; varCI: [number, number]; varEqual: boolean;
+}
+export interface MGAResult {
+  group1: string; group2: string; n1: number; n2: number;
+  nPermutations: number; mga: MGAPathResult[]; micom: MICOMResult[]; note?: string;
+}
+
+function pearson(a: number[], b: number[]): number {
+  const n = a.length; if (n === 0) return 0;
+  let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; }
+  ma /= n; mb /= n;
+  let num = 0, da = 0, db = 0;
+  for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; num += x * y; da += x * x; db += y * y; }
+  const den = Math.sqrt(da * db);
+  return den > 1e-12 ? num / den : 0;
+}
+
+/**
+ * Permutation-based Multi-Group Analysis (Chin & Dibbern 2010) + MICOM
+ * (Henseler, Ringle & Sarstedt 2016). One permutation loop yields: (MGA) a
+ * two-sided p-value for each structural path's group difference, and (MICOM)
+ * compositional invariance c with its 5% quantile, plus equality of composite
+ * means and variances. The two most frequent group values are compared.
+ */
+export function runMultiGroupAnalysis(
+  data: number[][],
+  model: PLSSEMModel,
+  settings: { weightingScheme: 'centroid' | 'factorial' | 'path'; maxIterations: number; convergenceCriterion: number },
+  groupLabels: (string | number)[],
+  columns: string[],
+  nPermutations = 1000,
+  onProgress?: (done: number, total: number) => void,
+): MGAResult {
+  // Pick the two most frequent groups.
+  const counts: { [k: string]: number } = {};
+  groupLabels.forEach(g => { const k = String(g); counts[k] = (counts[k] || 0) + 1; });
+  const ordered = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  if (ordered.length < 2) throw new Error('Grouping variable needs at least two distinct values.');
+  const g1 = ordered[0][0], g2 = ordered[1][0];
+  const note = ordered.length > 2
+    ? `Grouping variable has ${ordered.length} levels; comparing the two largest ("${g1}" vs "${g2}").`
+    : undefined;
+
+  // Rows belonging to the two groups, plus a 0/1 label per retained row.
+  const rows: number[][] = [], labels: number[] = [];
+  for (let i = 0; i < data.length; i++) {
+    const k = String(groupLabels[i]);
+    if (k === g1) { rows.push(data[i]); labels.push(0); }
+    else if (k === g2) { rows.push(data[i]); labels.push(1); }
+  }
+  const n1 = labels.filter(l => l === 0).length;
+  const n2 = labels.length - n1;
+  if (n1 < 10 || n2 < 10) throw new Error(`Each group needs >=10 cases (got ${n1} and ${n2}).`);
+
+  const algoSettings = { weightingScheme: settings.weightingScheme, maxIterations: settings.maxIterations, convergenceCriterion: settings.convergenceCriterion };
+
+  // Helper: run PLS on a subset of rows and return path coeffs + outer weights.
+  const fit = (subset: number[][]) => {
+    const r = runPLSAlgorithm(subset, model, algoSettings, columns);
+    const pc = calculatePathCoefficients(r.latentScores, model.paths);
+    const map: { [key: string]: number } = {};
+    pc.forEach(p => { map[`${p.from}->${p.to}`] = p.coefficient ?? 0; });
+    return { paths: map, weights: r.outerWeights };
+  };
+
+  const splitRows = (lab: number[]) => {
+    const a: number[][] = [], b: number[][] = [];
+    for (let i = 0; i < rows.length; i++) (lab[i] === 0 ? a : b).push(rows[i]);
+    return [a, b] as [number[][], number[][]];
+  };
+
+  // Standardised pooled indicator matrix (for composite scores in MICOM).
+  const pooledStd = standardize(rows);
+  const indIdx: { [cid: string]: number[] } = {};
+  model.constructs.forEach(c => { indIdx[c.id] = c.indicators.map(ind => columns.indexOf(ind)).filter(x => x >= 0); });
+  const composite = (weights: { [cid: string]: number[] }, cid: string, rowSel: number[][] | null) => {
+    const idxs = indIdx[cid]; const w = weights[cid] || [];
+    const src = rowSel || pooledStd;
+    return src.map(row => idxs.reduce((s, col, k) => s + (w[k] ?? 0) * row[col], 0));
+  };
+
+  // Observed estimates.
+  const [obsA, obsB] = splitRows(labels);
+  const fitA = fit(obsA), fitB = fit(obsB);
+  const pathKeys = model.paths.map(p => `${p.from}->${p.to}`);
+  const obsDiff: { [k: string]: number } = {};
+  pathKeys.forEach(k => { obsDiff[k] = (fitA.paths[k] ?? 0) - (fitB.paths[k] ?? 0); });
+
+  // MICOM observed: compositional c (pooled data, each group's weights),
+  // and composite mean/variance differences using pooled weights.
+  const pooled = fit(rows); // pooled-sample weights
+  const obsC: { [cid: string]: number } = {};
+  const obsMeanDiff: { [cid: string]: number } = {};
+  const obsLogVar: { [cid: string]: number } = {};
+  const groupMask0: number[][] = [], groupMask1: number[][] = [];
+  for (let i = 0; i < rows.length; i++) (labels[i] === 0 ? groupMask0 : groupMask1).push(pooledStd[i]);
+  model.constructs.forEach(c => {
+    // c = cor over pooled data of the composite formed with group-A weights vs group-B weights
+    const compA = composite(fitA.weights, c.id, null);
+    const compB = composite(fitB.weights, c.id, null);
+    obsC[c.id] = Math.abs(pearson(compA, compB));
+    // mean/variance equality: pooled-weight composite, standardised over pooled
+    const comp = composite(pooled.weights, c.id, null);
+    const m = comp.reduce((s, v) => s + v, 0) / comp.length;
+    const sd = Math.sqrt(comp.reduce((s, v) => s + (v - m) * (v - m), 0) / comp.length) || 1;
+    const z = comp.map(v => (v - m) / sd);
+    const z0 = z.filter((_, i) => labels[i] === 0), z1 = z.filter((_, i) => labels[i] === 1);
+    const mean = (arr: number[]) => arr.reduce((s, v) => s + v, 0) / arr.length;
+    const vr = (arr: number[]) => { const mm = mean(arr); return arr.reduce((s, v) => s + (v - mm) * (v - mm), 0) / arr.length; };
+    obsMeanDiff[c.id] = mean(z0) - mean(z1);
+    obsLogVar[c.id] = Math.log((vr(z0) || 1e-9) / (vr(z1) || 1e-9));
+  });
+
+  // Permutation distributions.
+  const permDiffAbs: { [k: string]: number[] } = {}; pathKeys.forEach(k => { permDiffAbs[k] = []; });
+  const permC: { [cid: string]: number[] } = {};
+  const permMean: { [cid: string]: number[] } = {};
+  const permLogVar: { [cid: string]: number[] } = {};
+  model.constructs.forEach(c => { permC[c.id] = []; permMean[c.id] = []; permLogVar[c.id] = []; });
+
+  const shuffled = labels.slice();
+  for (let p = 0; p < nPermutations; p++) {
+    // Fisher-Yates shuffle of the labels.
+    for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]; }
+    const [pa, pb] = splitRows(shuffled);
+    if (pa.length < 5 || pb.length < 5) { p--; continue; }
+    const fa = fit(pa), fb = fit(pb);
+    pathKeys.forEach(k => permDiffAbs[k].push(Math.abs((fa.paths[k] ?? 0) - (fb.paths[k] ?? 0))));
+    model.constructs.forEach(c => {
+      const cA = composite(fa.weights, c.id, null), cB = composite(fb.weights, c.id, null);
+      permC[c.id].push(Math.abs(pearson(cA, cB)));
+      const comp = composite(pooled.weights, c.id, null);
+      const m = comp.reduce((s, v) => s + v, 0) / comp.length;
+      const sd = Math.sqrt(comp.reduce((s, v) => s + (v - m) * (v - m), 0) / comp.length) || 1;
+      const z = comp.map(v => (v - m) / sd);
+      const z0 = z.filter((_, i) => shuffled[i] === 0), z1 = z.filter((_, i) => shuffled[i] === 1);
+      const mean = (arr: number[]) => arr.reduce((s, v) => s + v, 0) / arr.length;
+      const vr = (arr: number[]) => { const mm = mean(arr); return arr.reduce((s, v) => s + (v - mm) * (v - mm), 0) / arr.length; };
+      permMean[c.id].push(mean(z0) - mean(z1));
+      permLogVar[c.id].push(Math.log((vr(z0) || 1e-9) / (vr(z1) || 1e-9)));
+    });
+    if (onProgress && p % 25 === 0) onProgress(p, nPermutations);
+  }
+  if (onProgress) onProgress(nPermutations, nPermutations);
+
+  const quantile = (arr: number[], q: number) => {
+    const s = arr.slice().sort((a, b) => a - b);
+    const pos = q * (s.length - 1);
+    const lo = Math.floor(pos), hi = Math.ceil(pos);
+    return s[lo] + (s[hi] - s[lo]) * (pos - lo);
+  };
+
+  const mga: MGAPathResult[] = model.paths.map(path => {
+    const k = `${path.from}->${path.to}`;
+    const abs = Math.abs(obsDiff[k]);
+    const ge = permDiffAbs[k].filter(d => d >= abs).length;
+    return {
+      path: k, from: path.from, to: path.to,
+      coefGroup1: fitA.paths[k] ?? 0, coefGroup2: fitB.paths[k] ?? 0,
+      diff: obsDiff[k], pValue: (ge + 1) / (permDiffAbs[k].length + 1),
+    };
+  });
+
+  const micom: MICOMResult[] = model.constructs.map(c => {
+    const cQ5 = quantile(permC[c.id], 0.05);
+    const meanLo = quantile(permMean[c.id], 0.025), meanHi = quantile(permMean[c.id], 0.975);
+    const varLo = quantile(permLogVar[c.id], 0.025), varHi = quantile(permLogVar[c.id], 0.975);
+    return {
+      construct: c.name,
+      c: obsC[c.id], cQuantile5: cQ5, compositionalInvariance: obsC[c.id] >= cQ5,
+      meanDiff: obsMeanDiff[c.id], meanCI: [meanLo, meanHi], meanEqual: obsMeanDiff[c.id] >= meanLo && obsMeanDiff[c.id] <= meanHi,
+      logVarRatio: obsLogVar[c.id], varCI: [varLo, varHi], varEqual: obsLogVar[c.id] >= varLo && obsLogVar[c.id] <= varHi,
+    };
+  });
+
+  return { group1: g1, group2: g2, n1, n2, nPermutations, mga, micom, note };
+}
+
 // ---- mediation / indirect effects ------------------------------------------
 
 export interface SpecificIndirect {

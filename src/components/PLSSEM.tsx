@@ -70,6 +70,11 @@ export function PLSSEM() {
   const [correlationMatrix, setCorrelationMatrix] = useState<number[][]>([]);
   const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
   const [ipmaTarget, setIpmaTarget] = useState('');
+  const [mgaGroupVar, setMgaGroupVar] = useState('');
+  const [mgaResults, setMgaResults] = useState<any>(null);
+  const [mgaRunning, setMgaRunning] = useState(false);
+  const [mgaProgress, setMgaProgress] = useState(0);
+  const [mgaError, setMgaError] = useState('');
   const [selectedIndicators, setSelectedIndicators] = useState<string[]>([]);
   const [variableTypes, setVariableTypes] = useState<any>({});
 
@@ -286,6 +291,42 @@ export function PLSSEM() {
         numSamples: settings.bootstrapSamples, columns,
       });
     });
+
+  // Multi-Group Analysis + MICOM, in the worker (heavy: 1000 permutations x 2
+  // PLS fits each). Groups are taken from the chosen column; the two most
+  // frequent levels are compared.
+  const runMGA = async () => {
+    if (!currentDataset || !mgaGroupVar) { setMgaError('Select a grouping variable.'); return; }
+    if (model.paths.length === 0) { setMgaError('Define the structural model first.'); return; }
+    setMgaError(''); setMgaResults(null); setMgaRunning(true); setMgaProgress(0);
+    try {
+      const data = imputeMissingData(currentDataset.data, settings.missingDataMethod);
+      const gIdx = currentDataset.columns.indexOf(mgaGroupVar);
+      const groupLabels = currentDataset.data.map((r: any[]) => r[gIdx]);
+      const result = await new Promise<any>((resolve, reject) => {
+        let worker: Worker;
+        try {
+          worker = new Worker(new URL('../workers/plssemWorker.ts', import.meta.url), { type: 'module' });
+        } catch (e) { reject(e); return; }
+        worker.onmessage = (e: MessageEvent) => {
+          const msg = e.data;
+          if (msg.type === 'progress') setMgaProgress(Math.round((msg.done / msg.total) * 100));
+          else if (msg.type === 'result') { worker.terminate(); resolve(msg.result); }
+          else if (msg.type === 'error') { worker.terminate(); reject(new Error(msg.message)); }
+        };
+        worker.onerror = (err) => { worker.terminate(); reject(new Error(err.message || 'Worker error')); };
+        worker.postMessage({
+          kind: 'mga', data, model, settings,
+          columns: currentDataset.columns, groupLabels, nPermutations: 1000,
+        });
+      });
+      setMgaResults(result);
+    } catch (err: any) {
+      setMgaError(err?.message || 'Multi-group analysis failed.');
+    } finally {
+      setMgaRunning(false);
+    }
+  };
 
   const runAnalysis = async () => {
     if (!selectedDataset || model.constructs.length < 2) {
@@ -1741,6 +1782,102 @@ export function PLSSEM() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          );
+        })()}
+
+        {/* Multi-Group Analysis + MICOM */}
+        {(() => {
+          const indicatorCols = new Set(model.constructs.flatMap(c => c.indicators));
+          const groupCandidates = (currentDataset?.columns || []).filter((col: string) => !indicatorCols.has(col));
+          return (
+            <div className="bg-white rounded-xl border border-gray-200 p-6">
+              <h3 className="text-xl font-bold text-gray-900 mb-1">Multi-Group Analysis (MGA) &amp; MICOM</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Compares the structural paths between two groups (permutation test, Chin &amp; Dibbern 2010) and checks measurement invariance across them (MICOM; Henseler, Ringle &amp; Sarstedt 2016). Establish MICOM before interpreting group path differences.
+              </p>
+              <div className="flex flex-wrap items-end gap-3 mb-4">
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">Grouping variable</label>
+                  <select value={mgaGroupVar} onChange={(e) => setMgaGroupVar(e.target.value)}
+                    className="px-3 py-2 border border-gray-300 rounded-lg min-w-[12rem]">
+                    <option value="">Select a categorical variable…</option>
+                    {groupCandidates.map((c: string) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <button onClick={runMGA} disabled={mgaRunning || !mgaGroupVar}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium disabled:opacity-50 hover:bg-blue-700">
+                  {mgaRunning ? `Running… ${mgaProgress}%` : 'Run Multi-Group Analysis'}
+                </button>
+              </div>
+              {mgaRunning && (
+                <div className="w-full bg-gray-200 rounded-full h-2 mb-4">
+                  <div className="bg-blue-600 h-2 rounded-full transition-all" style={{ width: `${mgaProgress}%` }} />
+                </div>
+              )}
+              {mgaError && <p className="text-sm text-red-600 mb-3">{mgaError}</p>}
+              {mgaResults && (
+                <div className="space-y-5">
+                  {mgaResults.note && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">{mgaResults.note}</p>}
+                  <p className="text-sm text-gray-600">
+                    Comparing <strong>{mgaResults.group1}</strong> (n={mgaResults.n1}) vs <strong>{mgaResults.group2}</strong> (n={mgaResults.n2}) over {mgaResults.nPermutations} permutations.
+                  </p>
+                  <div>
+                    <h4 className="font-semibold text-gray-800 mb-2">Path differences</h4>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead><tr className="border-b-2 border-gray-200">
+                          <th className="text-left py-2">Path</th>
+                          <th className="text-right py-2">{mgaResults.group1}</th>
+                          <th className="text-right py-2">{mgaResults.group2}</th>
+                          <th className="text-right py-2">Diff</th>
+                          <th className="text-right py-2">p-value</th>
+                        </tr></thead>
+                        <tbody>
+                          {mgaResults.mga.map((m: any, i: number) => (
+                            <tr key={i} className={`border-b ${m.pValue < 0.05 ? 'bg-amber-50' : ''}`}>
+                              <td className="py-2 font-medium">{m.from} → {m.to}</td>
+                              <td className="text-right py-2">{m.coefGroup1.toFixed(3)}</td>
+                              <td className="text-right py-2">{m.coefGroup2.toFixed(3)}</td>
+                              <td className="text-right py-2">{m.diff.toFixed(3)}</td>
+                              <td className={`text-right py-2 font-medium ${m.pValue < 0.05 ? 'text-amber-700' : 'text-gray-500'}`}>{m.pValue.toFixed(3)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">Highlighted rows (p &lt; 0.05) differ significantly between groups.</p>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-gray-800 mb-2">MICOM — measurement invariance</h4>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead><tr className="border-b-2 border-gray-200">
+                          <th className="text-left py-2">Construct</th>
+                          <th className="text-right py-2">c (comp. invariance)</th>
+                          <th className="text-center py-2">Step 2</th>
+                          <th className="text-center py-2">Equal mean</th>
+                          <th className="text-center py-2">Equal variance</th>
+                        </tr></thead>
+                        <tbody>
+                          {mgaResults.micom.map((m: any, i: number) => (
+                            <tr key={i} className="border-b">
+                              <td className="py-2 font-medium">{m.construct}</td>
+                              <td className="text-right py-2">{m.c.toFixed(3)} <span className="text-gray-400">(≥{m.cQuantile5.toFixed(3)})</span></td>
+                              <td className={`text-center py-2 ${m.compositionalInvariance ? 'text-green-600' : 'text-red-500'}`}>{m.compositionalInvariance ? '✓' : '✕'}</td>
+                              <td className={`text-center py-2 ${m.meanEqual ? 'text-green-600' : 'text-red-500'}`}>{m.meanEqual ? '✓' : '✕'}</td>
+                              <td className={`text-center py-2 ${m.varEqual ? 'text-green-600' : 'text-red-500'}`}>{m.varEqual ? '✓' : '✕'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Partial invariance (Step 2 ✓) lets you compare path coefficients; full invariance (all ✓) also lets you pool and compare latent means.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })()}
