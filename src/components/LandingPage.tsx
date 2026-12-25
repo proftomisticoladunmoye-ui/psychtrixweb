@@ -53,10 +53,10 @@ export function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
           </div>
           <nav className="hidden lg:flex items-center gap-8 text-[15px] text-slate-300">
             <a href="#methods" className="hover:text-white transition">Methods</a>
-            <a href="#methods" className="hover:text-white transition">Validity</a>
-            <a href="#outputs" className="hover:text-white transition">Research</a>
+            <a href="#outputs" className="hover:text-white transition">Outputs</a>
+            <a href="/research-notes" className="hover:text-white transition">Research Notes</a>
+            <a href="/help" className="hover:text-white transition">Docs</a>
             <a href="#cta" className="hover:text-white transition">Pricing</a>
-            <a href="#workflow" className="hover:text-white transition">Docs</a>
           </nav>
           <div className="flex items-center gap-3">
             <button onClick={onSignIn} className="hidden sm:inline text-[15px] font-medium text-white hover:text-slate-200 px-2">Sign in</button>
@@ -68,8 +68,12 @@ export function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
         </div>
         {menuOpen && (
           <nav className="lg:hidden bg-[#0b1020] border-t border-white/10 px-5 py-4 flex flex-col gap-3 text-slate-300">
-            {['Methods', 'Validity', 'Research', 'Pricing', 'Docs'].map(l => (
-              <a key={l} href="#methods" onClick={() => setMenuOpen(false)} className="py-1 hover:text-white">{l}</a>
+            {[
+              { l: 'Methods', h: '#methods' }, { l: 'Outputs', h: '#outputs' },
+              { l: 'Research Notes', h: '/research-notes' }, { l: 'Docs', h: '/help' },
+              { l: 'Pricing', h: '#cta' },
+            ].map(i => (
+              <a key={i.l} href={i.h} onClick={() => setMenuOpen(false)} className="py-1 hover:text-white">{i.l}</a>
             ))}
             <button onClick={onSignIn} className="text-left py-1 text-white font-medium">Sign in</button>
           </nav>
@@ -77,7 +81,7 @@ export function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
       </header>
 
       {/* ================= HERO ================= */}
-      <section className="relative overflow-hidden bg-[#0b1020]"
+      <section id="top" className="relative overflow-hidden bg-[#0b1020]"
         style={{ background: 'radial-gradient(900px 480px at 85% -8%, rgba(47,211,192,.14), transparent 60%), radial-gradient(760px 520px at 6% 6%, rgba(123,108,246,.22), transparent 58%), linear-gradient(180deg,#080d20,#0e1636)' }}>
         <div className="absolute inset-0 opacity-50 pointer-events-none"
           style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px)', backgroundSize: '34px 34px', maskImage: 'radial-gradient(900px 600px at 70% 30%,#000,transparent 80%)' }} />
@@ -239,10 +243,22 @@ export function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
               <div className="flex items-center gap-3 mb-4"><Logo className="w-8 h-8" /><Wordmark /></div>
               <p className="text-[14px] max-w-[26em]">A complete, browser‑based workspace for psychometric and measurement research.</p>
             </div>
-            <FootCol head="Product" items={['Overview', 'Methods', 'Analysis Tools', 'Outputs & Reports', 'Pricing']} />
-            <FootCol head="Resources" items={['Research Notes', 'Method Guides', 'Tutorials', 'Examples', 'Docs']} />
-            <FootCol head="Company" items={['About', 'Our Mission', 'Contact']} />
-            <FootCol head="Legal" items={['Terms of Use', 'Privacy Policy', 'Security', 'Responsible Use']} />
+            <FootCol head="Product" items={[
+              { label: 'Overview', href: '#top' }, { label: 'Methods', href: '#methods' },
+              { label: 'Workflow', href: '#workflow' }, { label: 'Outputs', href: '#outputs' },
+            ]} />
+            <FootCol head="Resources" items={[
+              { label: 'Documentation', href: '/help' }, { label: 'Research Notes', href: '/research-notes' },
+              { label: 'Method guides', href: '/help' }, { label: 'FAQ', href: '/help#faq' },
+            ]} />
+            <FootCol head="Company" items={[
+              { label: 'About', href: '/help#about' },
+              { label: 'Contact', href: 'mailto:support@psychtrixweb.online' },
+            ]} />
+            <FootCol head="Legal" items={[
+              { label: 'Privacy & data', href: '/help#privacy' },
+              { label: 'Responsible use', href: '/help#responsible-use' },
+            ]} />
           </div>
           <div className="border-t border-white/10 mt-10 pt-6 flex flex-col sm:flex-row justify-between gap-2 text-[13px]">
             <span>© {new Date().getFullYear()} PsychtrixWeb. All rights reserved.</span>
@@ -305,11 +321,15 @@ function OutputCard({ title, desc, svg }: { title: string; desc: string; svg: Re
   );
 }
 
-function FootCol({ head, items }: { head: string; items: string[] }) {
+function FootCol({ head, items }: { head: string; items: { label: string; href: string }[] }) {
   return (
     <div>
       <h4 className="text-white text-[13px] font-semibold mb-4">{head}</h4>
-      <ul className="space-y-2.5">{items.map(i => <li key={i}><a href="#" className="text-[14px] hover:text-white transition">{i}</a></li>)}</ul>
+      <ul className="space-y-2.5">
+        {items.map(i => (
+          <li key={i.label}><a href={i.href} className="text-[14px] hover:text-white transition">{i.label}</a></li>
+        ))}
+      </ul>
     </div>
   );
 }

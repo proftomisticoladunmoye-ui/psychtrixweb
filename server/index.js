@@ -10,6 +10,7 @@ import {
 } from './auth.js';
 import { selectRows, insertRows, updateRows, deleteRows } from './tables.js';
 import { mountResearchNotes } from './rn-router.js';
+import { mountHelp } from './help.js';
 import { mountAdmin } from './admin.js';
 import { mountNewsletter, startNewsletterScheduler } from './newsletter.js';
 
@@ -202,6 +203,10 @@ app.post('/api/rpc/increment_forum_post_views', wrap(async (req, res) => {
 // Mounted before the SPA fallback so /research-notes/* is crawlable HTML, not
 // the JS shell. Everything else still falls through to the React app.
 mountResearchNotes(app);
+
+// ---- Help / documentation (public server-rendered, crawlable pages) --------
+// Mounted before the SPA fallback so /help and /help/* are indexable HTML.
+mountHelp(app);
 
 // ---- admin console (analytics, users, announcements) -----------------------
 mountAdmin(app);
