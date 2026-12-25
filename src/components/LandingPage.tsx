@@ -33,7 +33,7 @@ const Logo = ({ className = 'w-9 h-9' }: { className?: string }) => (
 );
 const Wordmark = () => (
   <span className={`${display} font-bold text-[19px] tracking-tight`}>
-    <span className="text-white">Psychtrix</span><span className="text-[#8b7bff]">Web</span>
+    <span className="text-white">Psychtrix</span><span className="text-[#60a5fa]">Web</span>
   </span>
 );
 
@@ -62,7 +62,7 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
           </nav>
           <div className="flex items-center gap-3">
             <button onClick={onSignIn} className="hidden sm:inline text-[15px] font-medium text-white hover:text-slate-200 px-2">Sign in</button>
-            <button onClick={onGetStarted} className="text-[15px] font-semibold text-white rounded-lg px-4 py-2 bg-gradient-to-b from-[#6d5cf6] to-[#5a49e6] shadow-[0_8px_22px_-8px_rgba(90,73,230,.75)] hover:-translate-y-px transition">Start free</button>
+            <button onClick={onGetStarted} className="text-[15px] font-semibold text-white rounded-lg px-4 py-2 bg-gradient-to-b from-[#2563eb] to-[#1d4ed8] shadow-[0_8px_22px_-8px_rgba(37,99,235,.75)] hover:-translate-y-px transition">Start free</button>
             <button onClick={() => setMenuOpen(!menuOpen)} className="lg:hidden text-white p-1" aria-label="Menu">
               {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -82,23 +82,23 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
 
       {/* ================= HERO ================= */}
       <section id="top" className="relative overflow-hidden bg-[#0b1020]"
-        style={{ background: 'radial-gradient(900px 480px at 85% -8%, rgba(47,211,192,.14), transparent 60%), radial-gradient(760px 520px at 6% 6%, rgba(123,108,246,.22), transparent 58%), linear-gradient(180deg,#080d20,#0e1636)' }}>
+        style={{ background: 'radial-gradient(900px 480px at 85% -8%, rgba(56,189,248,.14), transparent 60%), radial-gradient(760px 520px at 6% 6%, rgba(37,99,235,.22), transparent 58%), linear-gradient(180deg,#080d20,#0e1636)' }}>
         <div className="absolute inset-0 opacity-50 pointer-events-none"
           style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px)', backgroundSize: '34px 34px', maskImage: 'radial-gradient(900px 600px at 70% 30%,#000,transparent 80%)' }} />
         <div className="relative max-w-[1220px] mx-auto px-5 sm:px-8 grid lg:grid-cols-[0.92fr_1.08fr] gap-12 items-center py-14 lg:py-20">
           {/* copy */}
           <div>
-            <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#2fd3c0] bg-[#2fd3c0]/10 border border-[#2fd3c0]/25 rounded-full px-3 py-1.5 mb-6">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#2fd3c0]" /> The psychometric workspace
+            <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#38bdf8] bg-[#38bdf8]/10 border border-[#38bdf8]/25 rounded-full px-3 py-1.5 mb-6">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]" /> The psychometric workspace
             </span>
             <h1 className={`${display} text-white font-semibold text-[40px] sm:text-[52px] leading-[1.05] tracking-tight mb-5`}>
-              Turn responses into <span className="text-[#8b7bff]">published findings.</span>
+              Turn responses into <span className="text-[#60a5fa]">published findings.</span>
             </h1>
             <p className="text-slate-300 text-[18px] leading-relaxed max-w-[32em] mb-8">
               A complete measurement workspace for classical test theory, item response theory, factor analysis, SEM and PLS‑SEM — from data to defensible results, right in your browser.
             </p>
             <div className="flex flex-wrap gap-3 mb-7">
-              <button onClick={onGetStarted} className="inline-flex items-center gap-2 text-white font-semibold rounded-xl px-6 py-3.5 bg-gradient-to-b from-[#6d5cf6] to-[#5a49e6] shadow-[0_10px_28px_-8px_rgba(90,73,230,.8)] hover:-translate-y-px transition">
+              <button onClick={onGetStarted} className="inline-flex items-center gap-2 text-white font-semibold rounded-xl px-6 py-3.5 bg-gradient-to-b from-[#2563eb] to-[#1d4ed8] shadow-[0_10px_28px_-8px_rgba(37,99,235,.8)] hover:-translate-y-px transition">
                 Start analysing free <ArrowRight className="w-4 h-4" />
               </button>
               <a href="#methods" className="inline-flex items-center text-white font-semibold rounded-xl px-6 py-3.5 bg-white/5 border border-white/10 hover:bg-white/10 transition">
@@ -110,7 +110,7 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
             </button>
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-slate-400">
               {['Validated engines', 'Works in the browser', 'APA‑ready outputs'].map(t => (
-                <span key={t} className="inline-flex items-center gap-2"><Check className="w-4 h-4 text-[#2fd3c0]" />{t}</span>
+                <span key={t} className="inline-flex items-center gap-2"><Check className="w-4 h-4 text-[#38bdf8]" />{t}</span>
               ))}
             </div>
           </div>
@@ -135,22 +135,22 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
         <SectionHead kicker="One workspace, many methods" title="The methods your study actually needs"
           lead="From reliability checks to full structural models, each method is implemented in a connected workflow with the diagnostics and outputs researchers expect." />
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
-          <MethodCard accent="#7c6cf6" wash="#efeefe" icon={<BarChart3 className="w-5 h-5" style={{ color: '#7c6cf6' }} />}
+          <MethodCard accent="#2563eb" wash="#eff6ff" icon={<BarChart3 className="w-5 h-5" style={{ color: '#2563eb' }} />}
             title="Classical test theory" desc="Evaluate internal consistency and item quality using established CTT methods."
             tags={["Cronbach's α", "McDonald's ω", 'Item‑total', 'Split‑half']} />
-          <MethodCard accent="#2fd3c0" wash="#e8faf7" icon={<Activity className="w-5 h-5" style={{ color: '#13b7a5' }} />}
+          <MethodCard accent="#38bdf8" wash="#e0f2fe" icon={<Activity className="w-5 h-5" style={{ color: '#0284c7' }} />}
             title="Item response theory" desc="Model item performance and test information with modern IRT models."
             tags={['1PL', '2PL', '3PL', '4PL', 'ICC', 'Information']} />
-          <MethodCard accent="#f5b544" wash="#fdf4e3" icon={<LayoutGrid className="w-5 h-5" style={{ color: '#d99413' }} />}
+          <MethodCard accent="#1d4ed8" wash="#eff6ff" icon={<LayoutGrid className="w-5 h-5" style={{ color: '#1e40af' }} />}
             title="Factor analysis" desc="Explore and confirm the underlying factor structure of your measures."
             tags={['EFA', 'CFA', 'Factor retention']} />
-          <MethodCard accent="#5a49e6" wash="#eceafe" icon={<Share2 className="w-5 h-5" style={{ color: '#5a49e6' }} />}
+          <MethodCard accent="#1d4ed8" wash="#dbeafe" icon={<Share2 className="w-5 h-5" style={{ color: '#1d4ed8' }} />}
             title="SEM & path analysis" desc="Model complex relationships among latent and observed variables with SEM and path models."
             tags={['SEM', 'Path analysis', 'Model fit', 'Indirect effects']} />
-          <MethodCard accent="#ff6e86" wash="#ffecef" icon={<Triangle className="w-5 h-5" style={{ color: '#ef4d68' }} />}
+          <MethodCard accent="#2563eb" wash="#e0f2fe" icon={<Triangle className="w-5 h-5" style={{ color: '#1d4ed8' }} />}
             title="PLS‑SEM" desc="Estimate and predict relationships with variance‑based SEM for exploratory and applied studies."
             tags={['Bootstrapping', 'Blindfolding', 'IPMA', 'MGA']} />
-          <MethodCard accent="#2fd3c0" wash="#e8faf7" icon={<ShieldCheck className="w-5 h-5" style={{ color: '#13b7a5' }} />}
+          <MethodCard accent="#38bdf8" wash="#e0f2fe" icon={<ShieldCheck className="w-5 h-5" style={{ color: '#0284c7' }} />}
             title="Validity & DIF" desc="Gather validity evidence and examine measurement fairness across groups."
             tags={['Construct validity', 'HTMT', 'Invariance', 'DIF']} />
         </div>
@@ -158,16 +158,16 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
 
       {/* ================= WHY ================= */}
       <section id="why" className="bg-[#0b1020] text-white"
-        style={{ background: 'radial-gradient(700px 400px at 90% 10%, rgba(123,108,246,.18),transparent 60%), linear-gradient(180deg,#0e1636,#080d20)' }}>
+        style={{ background: 'radial-gradient(700px 400px at 90% 10%, rgba(37,99,235,.18),transparent 60%), linear-gradient(180deg,#0e1636,#080d20)' }}>
         <div className="max-w-[1220px] mx-auto px-5 sm:px-8 py-20 lg:py-24">
           <SectionHead dark kicker="Why researchers choose PsychtrixWeb" title="Numbers you can defend in review"
             lead="Built for rigorous analysis, transparent reporting and research‑ready outputs." />
           <div className="grid md:grid-cols-3 gap-5">
-            <WhyCard big="r = .96–.998" bigColor="#2fd3c0" title="Illustrative validation benchmark"
+            <WhyCard big="r = .96–.998" bigColor="#38bdf8" title="Illustrative validation benchmark"
               desc="Simulation‑tested engine benchmarks; recovery of known parameters depends on the model, sample size and data quality." />
-            <WhyCard big="APA" bigColor="#8b7bff" title="Built for the write‑up"
+            <WhyCard big="APA" bigColor="#60a5fa" title="Built for the write‑up"
               desc="Tables, model‑fit summaries, factor loadings and figures designed to drop straight into your manuscript." />
-            <WhyCard big="Private" bigColor="#f5b544" title="Privacy by design"
+            <WhyCard big="Private" bigColor="#93c5fd" title="Privacy by design"
               desc="Analyses run in your browser and work offline; results sync only to your own project space — you decide who can access, share or export." />
           </div>
         </div>
@@ -184,8 +184,8 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
             { n: '04', icon: <Download className="w-5 h-5" />, t: 'Export', d: 'Download APA‑ready tables, publication figures and reproducible reports.' },
           ].map((s, i) => (
             <div key={s.n} className="relative bg-white border border-[#e1e8f5] rounded-2xl p-6">
-              <div className="w-10 h-10 rounded-xl bg-[#efeefe] text-[#5a49e6] grid place-items-center mb-4">{s.icon}</div>
-              <div className="text-[12px] font-medium text-[#5a49e6] mb-1 font-['Space_Grotesk',system-ui,sans-serif]">{s.n}</div>
+              <div className="w-10 h-10 rounded-xl bg-[#eff6ff] text-[#1d4ed8] grid place-items-center mb-4">{s.icon}</div>
+              <div className="text-[12px] font-medium text-[#1d4ed8] mb-1 font-['Space_Grotesk',system-ui,sans-serif]">{s.n}</div>
               <h3 className="font-semibold text-[16px] mb-1.5">{s.t}</h3>
               <p className="text-[14px] text-[#46507a] leading-relaxed">{s.d}</p>
               {i < 3 && <ArrowRight className="hidden lg:block absolute -right-3 top-9 w-5 h-5 text-[#c2cee6]" />}
@@ -210,7 +210,7 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
         </div>
         {/* quote band */}
         <div className="mt-12 rounded-2xl border border-[#e1e8f5] bg-white px-7 py-8 flex items-center gap-5">
-          <span className={`${display} text-5xl text-[#7c6cf6] leading-none`}>“</span>
+          <span className={`${display} text-5xl text-[#2563eb] leading-none`}>“</span>
           <p className={`${display} text-[20px] sm:text-[23px] text-[#0b1330] leading-snug`}>
             One connected workflow — from measurement design to defensible results.
           </p>
@@ -219,7 +219,7 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
 
       {/* ================= FINAL CTA ================= */}
       <section id="cta" className="relative overflow-hidden text-white"
-        style={{ background: 'linear-gradient(120deg,#5a49e6,#3f32b8 55%,#1b2a6b)' }}>
+        style={{ background: 'linear-gradient(120deg,#1d4ed8,#1e40af 55%,#1b2a6b)' }}>
         <div className="absolute inset-0 opacity-100 pointer-events-none"
           style={{ backgroundImage: 'linear-gradient(rgba(255,255,255,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.06) 1px,transparent 1px)', backgroundSize: '40px 40px', maskImage: 'radial-gradient(600px 300px at 80% 20%,#000,transparent)' }} />
         <div className="relative max-w-[1220px] mx-auto px-5 sm:px-8 py-20 text-center">
@@ -228,7 +228,7 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
             Create a free account and run your first analysis in minutes. No install, no license, no data leaving your browser.
           </p>
           <div className="flex flex-wrap gap-3 justify-center">
-            <button onClick={onGetStarted} className="inline-flex items-center gap-2 font-semibold rounded-xl px-6 py-3.5 bg-white text-[#5a49e6] shadow-[0_10px_30px_-10px_rgba(0,0,0,.4)] hover:-translate-y-px transition">
+            <button onClick={onGetStarted} className="inline-flex items-center gap-2 font-semibold rounded-xl px-6 py-3.5 bg-white text-[#1d4ed8] shadow-[0_10px_30px_-10px_rgba(0,0,0,.4)] hover:-translate-y-px transition">
               Create your free account <ArrowRight className="w-4 h-4" />
             </button>
             <button onClick={onSignIn} className="inline-flex items-center font-semibold rounded-xl px-6 py-3.5 border border-white/40 text-white hover:bg-white/10 transition">
@@ -278,8 +278,8 @@ function SectionHead({ kicker, title, lead, dark }: { kicker: string; title: str
   return (
     <div className="max-w-[640px] mb-12">
       <div className="flex items-center gap-2.5 mb-3.5">
-        <span className="w-6 h-[2px] rounded bg-[#6d5cf6]" />
-        <span className={`text-[14px] font-semibold ${dark ? 'text-[#2fd3c0]' : 'text-[#5a49e6]'}`}>{kicker}</span>
+        <span className="w-6 h-[2px] rounded bg-[#2563eb]" />
+        <span className={`text-[14px] font-semibold ${dark ? 'text-[#38bdf8]' : 'text-[#1d4ed8]'}`}>{kicker}</span>
       </div>
       <h2 className={`${display} text-[30px] sm:text-[38px] font-semibold tracking-tight mb-3 ${dark ? 'text-white' : 'text-[#0b1330]'}`}>{title}</h2>
       {lead && <p className={`text-[17px] leading-relaxed ${dark ? 'text-slate-400' : 'text-[#46507a]'}`}>{lead}</p>}
@@ -345,9 +345,9 @@ function FootCol({ head, items }: { head: string; items: { label: string; href?:
 function HeroWorkspace() {
   const box = { x: 40, y: 12, w: 300, h: 128 };
   const curves = [
-    { a: 1.34, b: -1.0, c: 0.0, col: '#2fd3c0', label: 'Item 5 (a = 1.34)' },
-    { a: 1.02, b: 0.2, c: 0.0, col: '#8b7bff', label: 'Item 12 (a = 1.02)' },
-    { a: 0.79, b: 1.0, c: 0.12, col: '#f5b544', label: 'Item 18 (a = 0.79)' },
+    { a: 1.34, b: -1.0, c: 0.0, col: '#38bdf8', label: 'Item 5 (a = 1.34)' },
+    { a: 1.02, b: 0.2, c: 0.0, col: '#60a5fa', label: 'Item 12 (a = 1.02)' },
+    { a: 0.79, b: 1.0, c: 0.12, col: '#93c5fd', label: 'Item 18 (a = 0.79)' },
   ];
   return (
     <div className="rounded-2xl border border-white/10 overflow-hidden shadow-[0_40px_80px_-36px_rgba(0,0,0,.75)]"
@@ -366,7 +366,7 @@ function HeroWorkspace() {
         {/* sidebar */}
         <div className="border-r border-white/10 py-3 px-2 text-[12px] space-y-1">
           {['Overview', 'Data & Items', 'IRT Analysis', 'Model Fit', 'Results', 'Reports'].map(s => (
-            <div key={s} className={`px-2.5 py-1.5 rounded-lg ${s === 'IRT Analysis' ? 'bg-[#6d5cf6]/20 text-white' : 'text-slate-400'}`}>{s}</div>
+            <div key={s} className={`px-2.5 py-1.5 rounded-lg ${s === 'IRT Analysis' ? 'bg-[#2563eb]/20 text-white' : 'text-slate-400'}`}>{s}</div>
           ))}
         </div>
         {/* main */}
@@ -391,9 +391,9 @@ function HeroWorkspace() {
             <div className="rounded-lg bg-[#0a0f24] border border-white/10 p-2.5 text-[11px]">
               <div className="text-slate-400 mb-1.5">Model Fit · 3PL</div>
               {[['RMSEA', '0.034'], ['CFI', '0.982'], ['TLI', '0.979'], ['AIC', '10,915']].map(([k, v]) => (
-                <div key={k} className="flex justify-between py-[3px]"><span className="text-slate-300">{k}</span><span className="text-[#2fd3c0]">{v}</span></div>
+                <div key={k} className="flex justify-between py-[3px]"><span className="text-slate-300">{k}</span><span className="text-[#38bdf8]">{v}</span></div>
               ))}
-              <div className="mt-2 text-center rounded-md bg-[#2fd3c0]/10 border border-[#2fd3c0]/25 text-[#2fd3c0] py-1.5 font-semibold">Good fit</div>
+              <div className="mt-2 text-center rounded-md bg-[#38bdf8]/10 border border-[#38bdf8]/25 text-[#38bdf8] py-1.5 font-semibold">Good fit</div>
             </div>
           </div>
           {/* legend + key output */}
@@ -411,7 +411,7 @@ function HeroWorkspace() {
 /* ---------- output previews ---------- */
 function IccPreview() {
   const box = { x: 34, y: 8, w: 270, h: 112 };
-  const cs = [{ a: 1.3, b: -1, c: 0, col: '#2fd3c0' }, { a: 1.0, b: 0.2, c: 0, col: '#8b7bff' }, { a: 0.8, b: 1.2, c: 0.1, col: '#f5b544' }];
+  const cs = [{ a: 1.3, b: -1, c: 0, col: '#38bdf8' }, { a: 1.0, b: 0.2, c: 0, col: '#60a5fa' }, { a: 0.8, b: 1.2, c: 0.1, col: '#93c5fd' }];
   return (
     <svg viewBox="0 0 320 136" className="w-full h-full">
       {[0, 1, 2, 3].map(i => <line key={i} x1={box.x} y1={box.y + box.h * i / 3} x2={box.x + box.w} y2={box.y + box.h * i / 3} stroke="rgba(255,255,255,.08)" />)}
@@ -428,10 +428,10 @@ function PathPreview() {
       <line x1="78" y1="40" x2="140" y2="64" stroke="#8795bd" strokeWidth="1.5" markerEnd="url(#lp-a)" />
       <line x1="78" y1="96" x2="140" y2="72" stroke="#8795bd" strokeWidth="1.5" markerEnd="url(#lp-a)" />
       <line x1="180" y1="68" x2="238" y2="68" stroke="#8795bd" strokeWidth="1.5" markerEnd="url(#lp-a)" />
-      <text x="104" y="46" fill="#2fd3c0" fontSize="11" fontFamily="monospace">.62</text>
-      <text x="104" y="96" fill="#2fd3c0" fontSize="11" fontFamily="monospace">.49</text>
-      <text x="203" y="60" fill="#2fd3c0" fontSize="11" fontFamily="monospace">.71</text>
-      {[['F1', 52, 40, '#8b7bff'], ['F2', 52, 96, '#8b7bff'], ['F3', 160, 68, '#2fd3c0'], ['F4', 262, 68, '#f5b544']].map(([t, x, y, col]) => (
+      <text x="104" y="46" fill="#38bdf8" fontSize="11" fontFamily="monospace">.62</text>
+      <text x="104" y="96" fill="#38bdf8" fontSize="11" fontFamily="monospace">.49</text>
+      <text x="203" y="60" fill="#38bdf8" fontSize="11" fontFamily="monospace">.71</text>
+      {[['F1', 52, 40, '#60a5fa'], ['F2', 52, 96, '#60a5fa'], ['F3', 160, 68, '#38bdf8'], ['F4', 262, 68, '#93c5fd']].map(([t, x, y, col]) => (
         <g key={t as string}>
           <circle cx={x as number} cy={y as number} r="18" fill="#0e1636" stroke={col as string} strokeWidth="2" />
           <text x={x as number} y={(y as number) + 4} fill="#eaeefa" fontSize="12" textAnchor="middle" fontFamily="'Space Grotesk'">{t}</text>
@@ -450,12 +450,12 @@ function HtmtPreview() {
       {vals.map((row, i) => row.map((v, j) => (
         <g key={i + '-' + j}>
           <rect x={ox + j * sz} y={oy + i * sz} width={sz - 3} height={sz - 3} rx="3"
-            fill={i === j ? 'rgba(47,211,192,.22)' : `rgba(123,108,246,${(0.12 + Math.min(1, v) * 0.75).toFixed(2)})`}
-            stroke={i === j ? '#2fd3c0' : 'none'} />
+            fill={i === j ? 'rgba(56,189,248,.22)' : `rgba(123,108,246,${(0.12 + Math.min(1, v) * 0.75).toFixed(2)})`}
+            stroke={i === j ? '#38bdf8' : 'none'} />
           <text x={ox + j * sz + (sz - 3) / 2} y={oy + i * sz + (sz - 3) / 2 + 3} fill="#eaeefa" fontSize="8.5" textAnchor="middle" fontFamily="monospace">{i === j ? '—' : v.toFixed(2)}</text>
         </g>
       )))}
-      <text x={ox + 4 * sz + 14} y={oy + 16} fill="#2fd3c0" fontSize="10">HTMT</text>
+      <text x={ox + 4 * sz + 14} y={oy + 16} fill="#38bdf8" fontSize="10">HTMT</text>
       <text x={ox + 4 * sz + 14} y={oy + 30} fill="#8795bd" fontSize="9">&lt; .85</text>
     </svg>
   );
