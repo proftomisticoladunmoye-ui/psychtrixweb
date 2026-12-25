@@ -41,7 +41,7 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-[#f4f7fc] text-[#0b1330]" style={{ fontFamily: "'Inter', system-ui, sans-serif" }}>
+    <div className="min-h-screen bg-[#f4f7fc] text-[#0b1330]" style={{ fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' }}>
 
       {/* ================= NAV ================= */}
       <header className="sticky top-0 z-50 bg-[#0b1020]/90 backdrop-blur border-b border-white/10">

@@ -93,6 +93,7 @@ function App() {
   const [publicView, setPublicView] = useState<'help' | null>(null);
   const [currentView, setCurrentView] = useState<ViewType>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [chartsReady, setChartsReady] = useState(false);
 
   useEffect(() => {
     const handleNavigate = (event: any) => {
@@ -101,6 +102,15 @@ function App() {
     window.addEventListener('navigate', handleNavigate);
     return () => window.removeEventListener('navigate', handleNavigate);
   }, []);
+
+  // Register all Chart.js pieces once a user is signed in, before any chart view
+  // renders. Deferring it keeps Chart.js off the signed-out critical path.
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    import('./chartSetup').then(() => { if (alive) setChartsReady(true); });
+    return () => { alive = false; };
+  }, [user]);
 
   // Public survey route: /survey/:token — no auth required
   const surveyMatch = window.location.pathname.match(/^\/survey\/([^/]+)$/);
@@ -154,6 +164,19 @@ function App() {
         onGetStarted={openSignup}
         onOpenHelp={() => setPublicView('help')}
       />
+    );
+  }
+
+  // Signed in: wait until Chart.js is registered so chart views never render
+  // against an empty registry (which previously white-screened the tab).
+  if (!chartsReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading Psychtrix Web...</p>
+        </div>
+      </div>
     );
   }
 
