@@ -8,6 +8,8 @@ import {
 interface LandingPageProps {
   onSignIn: () => void;
   onGetStarted: () => void;
+  /** Open the full interactive Help/guides without an account. */
+  onOpenHelp: () => void;
 }
 
 const display = "font-['Space_Grotesk',system-ui,sans-serif]";
@@ -35,7 +37,7 @@ const Wordmark = () => (
   </span>
 );
 
-export function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
+export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
@@ -55,7 +57,7 @@ export function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
             <a href="#methods" className="hover:text-white transition">Methods</a>
             <a href="#outputs" className="hover:text-white transition">Outputs</a>
             <a href="/research-notes" className="hover:text-white transition">Research Notes</a>
-            <a href="/help" className="hover:text-white transition">Docs</a>
+            <button onClick={onOpenHelp} className="hover:text-white transition">Guides</button>
             <a href="#cta" className="hover:text-white transition">Pricing</a>
           </nav>
           <div className="flex items-center gap-3">
@@ -68,13 +70,11 @@ export function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
         </div>
         {menuOpen && (
           <nav className="lg:hidden bg-[#0b1020] border-t border-white/10 px-5 py-4 flex flex-col gap-3 text-slate-300">
-            {[
-              { l: 'Methods', h: '#methods' }, { l: 'Outputs', h: '#outputs' },
-              { l: 'Research Notes', h: '/research-notes' }, { l: 'Docs', h: '/help' },
-              { l: 'Pricing', h: '#cta' },
-            ].map(i => (
-              <a key={i.l} href={i.h} onClick={() => setMenuOpen(false)} className="py-1 hover:text-white">{i.l}</a>
-            ))}
+            <a href="#methods" onClick={() => setMenuOpen(false)} className="py-1 hover:text-white">Methods</a>
+            <a href="#outputs" onClick={() => setMenuOpen(false)} className="py-1 hover:text-white">Outputs</a>
+            <a href="/research-notes" className="py-1 hover:text-white">Research Notes</a>
+            <button onClick={() => { setMenuOpen(false); onOpenHelp(); }} className="text-left py-1 hover:text-white">Guides</button>
+            <a href="#cta" onClick={() => setMenuOpen(false)} className="py-1 hover:text-white">Pricing</a>
             <button onClick={onSignIn} className="text-left py-1 text-white font-medium">Sign in</button>
           </nav>
         )}
@@ -105,6 +105,9 @@ export function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
                 Explore the methods
               </a>
             </div>
+            <button onClick={onOpenHelp} className="inline-flex items-center gap-1.5 text-[14px] text-slate-300 hover:text-white mb-7 transition">
+              Prefer to look first? Browse the full guides — no sign‑up needed <ArrowRight className="w-3.5 h-3.5" />
+            </button>
             <div className="flex flex-wrap gap-x-6 gap-y-2 text-[14px] text-slate-400">
               {['Validated engines', 'Works in the browser', 'APA‑ready outputs'].map(t => (
                 <span key={t} className="inline-flex items-center gap-2"><Check className="w-4 h-4 text-[#2fd3c0]" />{t}</span>
@@ -249,7 +252,7 @@ export function LandingPage({ onSignIn, onGetStarted }: LandingPageProps) {
             ]} />
             <FootCol head="Resources" items={[
               { label: 'Documentation', href: '/help' }, { label: 'Research Notes', href: '/research-notes' },
-              { label: 'Method guides', href: '/help' }, { label: 'FAQ', href: '/help#faq' },
+              { label: 'Interactive guides', onClick: onOpenHelp }, { label: 'FAQ', href: '/help#faq' },
             ]} />
             <FootCol head="Company" items={[
               { label: 'About', href: '/help#about' },
@@ -321,13 +324,17 @@ function OutputCard({ title, desc, svg }: { title: string; desc: string; svg: Re
   );
 }
 
-function FootCol({ head, items }: { head: string; items: { label: string; href: string }[] }) {
+function FootCol({ head, items }: { head: string; items: { label: string; href?: string; onClick?: () => void }[] }) {
   return (
     <div>
       <h4 className="text-white text-[13px] font-semibold mb-4">{head}</h4>
       <ul className="space-y-2.5">
         {items.map(i => (
-          <li key={i.label}><a href={i.href} className="text-[14px] hover:text-white transition">{i.label}</a></li>
+          <li key={i.label}>
+            {i.onClick
+              ? <button onClick={i.onClick} className="text-[14px] text-left hover:text-white transition">{i.label}</button>
+              : <a href={i.href} className="text-[14px] hover:text-white transition">{i.label}</a>}
+          </li>
         ))}
       </ul>
     </div>

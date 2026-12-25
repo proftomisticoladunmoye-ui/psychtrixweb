@@ -37,10 +37,60 @@ const ViewLoader = () => (
 
 export type ViewType = 'dashboard' | 'data-import' | 'ctt-analysis' | 'validity-analysis' | 'irt-analysis' | 'path-analysis' | 'pls-sem' | 'adaptive-testing' | 'network-analysis' | 'sandbox' | 'cultural-adaptation' | 'forum' | 'reports' | 'settings' | 'help' | 'about' | 'admin' | 'admin-console';
 
+// Public, no-account view of the full interactive Help/guides so prospective
+// users can explore what the platform does before signing up.
+function PublicHelpShell({ onHome, onSignIn, onGetStarted }: {
+  onHome: () => void; onSignIn: () => void; onGetStarted: () => void;
+}) {
+  useEffect(() => {
+    // Buttons inside Help that jump into an app view (e.g. the community forum)
+    // prompt sign-up for signed-out visitors instead of silently doing nothing.
+    const handler = () => onGetStarted();
+    window.addEventListener('navigate', handler);
+    return () => window.removeEventListener('navigate', handler);
+  }, [onGetStarted]);
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      <header className="sticky top-0 z-40 bg-white border-b border-gray-200">
+        <div className="max-w-screen-2xl mx-auto px-4 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <button onClick={onHome} className="flex items-center gap-2.5" aria-label="Back to home">
+            <img src="/icon-192.png" alt="PsychtrixWeb" className="w-8 h-8 rounded-full" />
+            <span className="font-bold text-lg tracking-tight hidden sm:inline">
+              <span className="text-gray-900">Psychtrix</span><span className="text-indigo-600">Web</span>
+            </span>
+          </button>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button onClick={onHome} className="text-sm font-medium text-gray-600 hover:text-gray-900 px-2 hidden sm:inline">← Back to home</button>
+            <button onClick={onSignIn} className="text-sm font-medium text-gray-700 hover:text-gray-900 px-2">Sign in</button>
+            <button onClick={onGetStarted} className="text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg px-4 py-2 transition">Create free account</button>
+          </div>
+        </div>
+      </header>
+      <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8 overflow-auto">
+        <div className="max-w-screen-2xl mx-auto">
+          <div className="mb-6 rounded-xl border border-indigo-100 bg-indigo-50 px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+            <p className="text-sm text-indigo-900">
+              You're previewing the guides. <span className="font-semibold">Create a free account</span> to import data and run these analyses.
+            </p>
+            <button onClick={onGetStarted} className="self-start sm:self-auto text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg px-4 py-2 transition whitespace-nowrap">
+              Get started free
+            </button>
+          </div>
+          <Suspense fallback={<ViewLoader />}>
+            <Help />
+          </Suspense>
+        </div>
+      </main>
+    </div>
+  );
+}
+
 function App() {
   const { user, loading } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [publicView, setPublicView] = useState<'help' | null>(null);
   const [currentView, setCurrentView] = useState<ViewType>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
 
@@ -75,8 +125,11 @@ function App() {
   }
 
   // Signed-out visitors land on the marketing page; the CTAs open the auth form.
+  // They can also browse the full interactive Help/guides without an account.
   // Authenticated access to the database is still required for the app itself.
   if (!user) {
+    const openSignup = () => { setAuthMode('signup'); setShowLogin(true); };
+    const openSignin = () => { setAuthMode('login'); setShowLogin(true); };
     if (showLogin) {
       return (
         <LoginForm
@@ -86,10 +139,20 @@ function App() {
         />
       );
     }
+    if (publicView === 'help') {
+      return (
+        <PublicHelpShell
+          onHome={() => setPublicView(null)}
+          onSignIn={openSignin}
+          onGetStarted={openSignup}
+        />
+      );
+    }
     return (
       <LandingPage
-        onSignIn={() => { setAuthMode('login'); setShowLogin(true); }}
-        onGetStarted={() => { setAuthMode('signup'); setShowLogin(true); }}
+        onSignIn={openSignin}
+        onGetStarted={openSignup}
+        onOpenHelp={() => setPublicView('help')}
       />
     );
   }
