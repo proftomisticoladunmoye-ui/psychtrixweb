@@ -91,6 +91,7 @@ export function Header({ onToggleSidebar, user, onNavigate, currentView }: Heade
       analysis_complete: '📊',
       report_ready: '📄',
       share_request: '🤝',
+      research_note: '📰',
     };
     return icons[type] || '🔔';
   };
@@ -194,6 +195,10 @@ export function Header({ onToggleSidebar, user, onNavigate, currentView }: Heade
                         }`}
                         onClick={() => {
                           if (!notification.read) markAsRead(notification.id);
+                          if (notification.link) {
+                            setShowNotifications(false);
+                            window.location.assign(notification.link);
+                          }
                         }}
                       >
                         <div className="flex items-start gap-3">

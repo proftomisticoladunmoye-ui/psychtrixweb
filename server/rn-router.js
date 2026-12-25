@@ -12,6 +12,7 @@ import { importDocx } from './rn-docx.js';
 import { putImage, getMediaForServe, listMedia, externalizeDataUriImages, isAllowedImage, storageMode } from './rn-storage.js';
 import * as comments from './rn-comments.js';
 import { notifyNewComment, notifyCommentApproved, mailEnabled } from './rn-mail.js';
+import { notifyNotePublished } from './rn-notify.js';
 import { buildPdf } from './rn-pdf.js';
 import { mintDoi, zenodoEnabled, zenodoEnv } from './rn-zenodo.js';
 
@@ -283,11 +284,20 @@ export function mountResearchNotes(app) {
   api.post('/:id/status', wrap(async (req, res) => {
     // Only admins may publish (make a note public). Editors can draft, review,
     // ready, unpublish and archive.
-    if (req.body?.status === 'published' && !req.user.is_admin) {
+    const newStatus = req.body?.status;
+    if (newStatus === 'published' && !req.user.is_admin) {
       return res.status(403).json({ error: 'Only an administrator can publish a Research Note.' });
     }
-    const note = await data.setStatus(req.params.id, req.body?.status);
-    res.json({ data: await data.getByIdAnyStatus(note.id) });
+    const prev = await data.getByIdAnyStatus(req.params.id);
+    const note = await data.setStatus(req.params.id, newStatus);
+    const full = await data.getByIdAnyStatus(note.id);
+    // First publish → notify all users (in-app bell + email). Fire-and-forget:
+    // notifications must never delay or fail the publish response. Guarded so
+    // re-saving an already-published note does not re-blast.
+    if (newStatus === 'published' && prev && prev.status !== 'published') {
+      notifyNotePublished({ note: full, baseUrl: baseUrl(req) }).catch((e) => console.error('[rn-notify]', e?.message));
+    }
+    res.json({ data: full });
   }));
 
   api.post('/:id/number', wrap(async (req, res) => {
