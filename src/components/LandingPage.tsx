@@ -255,12 +255,12 @@ export function LandingPage({ onSignIn, onGetStarted, onOpenHelp }: LandingPageP
               { label: 'Interactive guides', onClick: onOpenHelp }, { label: 'FAQ', href: '/help#faq' },
             ]} />
             <FootCol head="Company" items={[
-              { label: 'About', href: '/help#about' },
+              { label: 'About', href: '/about' },
               { label: 'Contact', href: 'mailto:support@psychtrixweb.online' },
             ]} />
             <FootCol head="Legal" items={[
-              { label: 'Privacy & data', href: '/help#privacy' },
-              { label: 'Responsible use', href: '/help#responsible-use' },
+              { label: 'Privacy & data', href: '/privacy' },
+              { label: 'Responsible use', href: '/responsible-use' },
             ]} />
           </div>
           <div className="border-t border-white/10 mt-10 pt-6 flex flex-col sm:flex-row justify-between gap-2 text-[13px]">

@@ -282,7 +282,8 @@ function chrome(base, inner) {
 <footer class="site"><div class="wrap">
   &copy; ${new Date().getFullYear()} PsychtrixWeb &middot; A Psychtrix Initiative Limited Product &middot;
   <a href="/help">Documentation</a> &middot; <a href="/research-notes">Research Notes</a> &middot;
-  <a href="mailto:${SUPPORT_EMAIL}">Contact</a>
+  <a href="/about">About</a> &middot; <a href="/privacy">Privacy</a> &middot;
+  <a href="/responsible-use">Responsible use</a> &middot; <a href="mailto:${SUPPORT_EMAIL}">Contact</a>
 </div></footer></body></html>`;
 }
 
@@ -308,14 +309,7 @@ function renderHub(base) {
 </div>
 <div class="grid">${cards}</div>
 
-<h2 id="about">About PsychtrixWeb</h2>
-<p>PsychtrixWeb exists to bring publication-grade psychometrics and advanced statistics within reach of psychologists, researchers and students who have long faced the high cost of commercial software &mdash; a barrier felt most acutely across Africa and other under-resourced research communities. By delivering reference-standard analysis in the browser, at little to no cost, we aim to let the quality of a researcher&rsquo;s work be decided by the strength of their ideas and data. PsychtrixWeb is a product of Psychtrix Initiative Limited.</p>
-
-<h2 id="privacy">Privacy &amp; data</h2>
-<p>Analyses run in your browser and continue to work offline after your first sign-in. Your datasets and results sync only to your own project space, and you decide who can access, share or export them. We do not sell your data.</p>
-
-<h2 id="responsible-use">Responsible use</h2>
-<p>PsychtrixWeb provides statistical tooling; sound measurement still depends on study design, data quality and careful interpretation. Reported benchmarks are illustrative and parameter recovery depends on the model, sample size and data. Use results to inform, not replace, expert judgement, and follow the ethical and reporting standards of your field.</p>
+<p class="lede" style="margin-top:28px">Looking for something specific? Read <a href="/about">about PsychtrixWeb</a>, our <a href="/privacy">privacy &amp; data</a> commitments, or our <a href="/responsible-use">responsible-use</a> guidance.</p>
 
 <h2 id="faq">Frequently asked questions</h2>
 <h3>Is PsychtrixWeb free?</h3><p>Core analysis is available in the browser at little to no cost. <a href="/">Create a free account</a> to begin.</p>
@@ -360,15 +354,81 @@ ${body}
   }) + chrome(base, inner);
 }
 
+// ---- standalone company / legal pages --------------------------------------
+// About, Privacy and Responsible use get their own crawlable URLs (not anchors
+// buried in the documentation hub), so the footer links point at real pages.
+const PAGES = [
+  {
+    slug: 'about',
+    title: 'About PsychtrixWeb',
+    description: 'PsychtrixWeb brings publication-grade psychometrics and advanced statistics to researchers, students and psychologists — free, in the browser.',
+    keywords: 'about PsychtrixWeb, Psychtrix Initiative, free psychometrics platform, psychometric software Africa',
+    body: `
+<p>PsychtrixWeb exists to bring publication-grade psychometrics and advanced statistics within reach of psychologists, researchers and students who have long faced the high cost of commercial software &mdash; a barrier felt most acutely across Africa and other under-resourced research communities.</p>
+<p>By delivering reference-standard analysis in the browser, at little to no cost, we aim to let the quality of a researcher&rsquo;s work be decided by the strength of their ideas and data &mdash; not by the budget of their institution.</p>
+<p>The platform covers reliability and classical test theory, item response theory, exploratory and confirmatory factor analysis, structural equation modelling, PLS-SEM, path analysis, validity and DIF, network psychometrics, adaptive testing and cross-cultural adaptation &mdash; in one connected, APA-ready workflow.</p>
+<p>PsychtrixWeb is a product of Psychtrix Initiative Limited.</p>`,
+  },
+  {
+    slug: 'privacy',
+    title: 'Privacy & data',
+    description: 'How PsychtrixWeb handles your data: analyses run in your browser, results sync only to your own project space, and we never sell your data.',
+    keywords: 'PsychtrixWeb privacy, research data privacy, psychometrics data protection',
+    body: `
+<p>Analyses run in your browser and continue to work offline after your first sign-in. Your datasets and results sync only to your own project space, and you decide who can access, share or export them.</p>
+<p><strong>We do not sell your data.</strong> We use your email address only to operate your account and to send messages you have not opted out of; every such email carries a one-click unsubscribe link, and you can opt out at any time from your account settings.</p>
+<p>If you have a question about your data or want it removed, contact us at <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a>.</p>`,
+  },
+  {
+    slug: 'responsible-use',
+    title: 'Responsible use',
+    description: 'Guidance on using PsychtrixWeb responsibly: statistical tooling supports, but does not replace, sound study design and expert judgement.',
+    keywords: 'responsible use psychometrics, ethical measurement, statistical interpretation guidance',
+    body: `
+<p>PsychtrixWeb provides statistical tooling; sound measurement still depends on study design, data quality and careful interpretation. Reported benchmarks are illustrative, and parameter recovery depends on the model, sample size and data.</p>
+<p>Use results to inform, not replace, expert judgement, and follow the ethical and reporting standards of your field. When you publish, report your methods, assumptions and limitations so that others can evaluate and reproduce your work.</p>`,
+  },
+];
+const PAGE_BY_SLUG = new Map(PAGES.map((p) => [p.slug, p]));
+
+function renderPage(page, base) {
+  const canonical = `${base}/${page.slug}`;
+  const jsonld = {
+    '@context': 'https://schema.org', '@type': 'WebPage',
+    name: page.title, description: page.description, url: canonical, inLanguage: 'en',
+    isPartOf: { '@type': 'WebSite', name: 'PsychtrixWeb', url: base },
+    publisher: { '@type': 'Organization', name: 'Psychtrix Initiative Limited' },
+  };
+  const inner = `
+<div class="hub-hero">
+  <h1>${esc(page.title)}</h1>
+  <p class="lede">${esc(page.description)}</p>
+</div>
+${page.body}
+<div class="cta"><strong>Ready to analyse your data?</strong><br>Open the workspace and run your first analysis in minutes.<br><br><a class="btn" href="/">Open PsychtrixWeb</a></div>`;
+  return head({
+    title: `${page.title} | PsychtrixWeb`,
+    description: page.description, canonical, keywords: page.keywords, jsonld,
+  }) + chrome(base, inner);
+}
+
 export function mountHelp(app) {
   app.get('/help', (req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(renderHub(baseUrl(req)));
   });
 
+  for (const page of PAGES) {
+    app.get(`/${page.slug}`, (req, res) => {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.send(renderPage(page, baseUrl(req)));
+    });
+  }
+
   app.get('/sitemap-help.xml', (req, res) => {
     const base = baseUrl(req);
     const urls = [`  <url><loc>${base}/help</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>`]
+      .concat(PAGES.map((p) => `  <url><loc>${base}/${p.slug}</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`))
       .concat(TOPICS.map((t) => `  <url><loc>${base}/help/${t.slug}</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>`))
       .join('\n');
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
