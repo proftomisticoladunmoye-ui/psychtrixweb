@@ -1,6 +1,7 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { useAuth } from './components/AuthProvider';
 import { LoginForm } from './components/LoginForm';
+import { LandingPage } from './components/LandingPage';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { Footer } from './components/Footer';
@@ -39,6 +40,7 @@ export type ViewType = 'dashboard' | 'data-import' | 'ctt-analysis' | 'validity-
 function App() {
   const { user, loading } = useAuth();
   const [showLogin, setShowLogin] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [currentView, setCurrentView] = useState<ViewType>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
 
@@ -72,9 +74,24 @@ function App() {
     );
   }
 
-  // Always require authentication to use Supabase database
+  // Signed-out visitors land on the marketing page; the CTAs open the auth form.
+  // Authenticated access to the database is still required for the app itself.
   if (!user) {
-    return <LoginForm onSuccess={() => setShowLogin(false)} />;
+    if (showLogin) {
+      return (
+        <LoginForm
+          initialMode={authMode}
+          onBack={() => setShowLogin(false)}
+          onSuccess={() => setShowLogin(false)}
+        />
+      );
+    }
+    return (
+      <LandingPage
+        onSignIn={() => { setAuthMode('login'); setShowLogin(true); }}
+        onGetStarted={() => { setAuthMode('signup'); setShowLogin(true); }}
+      />
+    );
   }
 
   const renderCurrentView = () => {

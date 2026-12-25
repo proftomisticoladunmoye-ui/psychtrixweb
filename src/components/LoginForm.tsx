@@ -1,13 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
-import { Scale, AlertCircle, WifiOff } from 'lucide-react';
+import { Scale, AlertCircle, WifiOff, ArrowLeft } from 'lucide-react';
 
 interface LoginFormProps {
   onSuccess: () => void;
+  /** Optional: return to the landing page. */
+  onBack?: () => void;
+  /** Optional: open the form in sign-up or sign-in mode (defaults to sign-in). */
+  initialMode?: 'login' | 'signup';
 }
 
-export function LoginForm({ onSuccess }: LoginFormProps) {
-  const [isLogin, setIsLogin] = useState(true);
+export function LoginForm({ onSuccess, onBack, initialMode = 'login' }: LoginFormProps) {
+  const [isLogin, setIsLogin] = useState(initialMode !== 'signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -57,6 +61,14 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-gray-100 flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-xl shadow-lg p-8">
+        {onBack && (
+          <button
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 font-medium mb-6 transition"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to home
+          </button>
+        )}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-full mb-4">
             <Scale className="w-8 h-8 text-white" />
